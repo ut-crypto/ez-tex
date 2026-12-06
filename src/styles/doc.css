@@ -1,0 +1,179 @@
+/* 文書（ノート・プリント）の見た目。編集画面と印刷用ページの両方で使う。
+   参考書の誌面にならい、本文は明朝、見出し・枠のタイトルはゴシック、色は墨と灰色だけ。 */
+
+.doc {
+  --doc-font: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", "Noto Serif CJK JP", "Source Han Serif JP", serif;
+  --head-font: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "YuGothic", "Noto Sans JP", "Noto Sans CJK JP", sans-serif;
+  --rule: #222;
+  font-family: var(--doc-font);
+  line-height: 1.75;
+  color: #111;
+  font-kerning: normal;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.doc-gothic { --doc-font: var(--head-font); }
+.doc-size-small { font-size: 9pt; }
+.doc-size-normal { font-size: 10.5pt; }
+.doc-size-large { font-size: 12pt; }
+
+.doc .katex { font-size: 1.08em; }
+.doc .m { margin: 0 .12em; }
+.doc .tex-error { font-family: ui-monospace, monospace; font-size: .85em; color: #b42318; background: #fff1ef; padding: 0 .2em; }
+.doc .d-empty { color: #999; font-family: var(--head-font); font-size: .9em; }
+
+/* 見出し */
+.d-title {
+  font: 700 1.55em/1.35 var(--head-font);
+  margin: 0 0 .5em;
+  padding-bottom: .25em;
+  border-bottom: .6mm solid var(--rule);
+  letter-spacing: .02em;
+}
+.d-sec {
+  display: flex;
+  align-items: baseline;
+  gap: .45em;
+  font: 700 1.16em/1.45 var(--head-font);
+  margin: .85em 0 .3em;
+}
+.d-num {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.3em;
+  height: 1.3em;
+  padding: 0 .15em;
+  box-sizing: border-box;
+  background: #111;
+  color: #fff;
+  border-radius: .18em;
+  font-size: .88em;
+  line-height: 1;
+  transform: translateY(-.06em);
+}
+.d-sec-t { flex: 1; min-width: 0; }
+.d-sub {
+  font: 700 1.02em/1.5 var(--head-font);
+  margin: .7em 0 .2em;
+  padding-left: .45em;
+  border-left: .28em solid #111;
+}
+h1.d-title, h2.d-sec, h3.d-sub { font-weight: 700; }
+
+/* 本文 */
+.d-p { margin: .12em 0; text-align: justify; overflow-wrap: anywhere; }
+.d-p-body { text-indent: 1em; }
+.d-p-center { text-align: center; }
+.d-p-note { font-size: .86em; color: #333; line-height: 1.65; }
+.d-p-note::before { content: "▶ "; font-size: .85em; }
+
+.doc u { text-decoration-thickness: 1px; text-underline-offset: .18em; }
+.doc .wavy { text-decoration: underline wavy; text-decoration-thickness: 1px; text-underline-offset: .22em; }
+.doc b { font-family: var(--head-font); font-weight: 700; }
+
+/* 独立した数式 */
+.d-math {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1em;
+  margin: .4em 0;
+  line-height: 1.4;
+}
+.d-math-left { justify-content: flex-start; padding-left: 2em; }
+.d-math-body { min-width: 0; max-width: 100%; }
+.d-tag { flex: none; white-space: nowrap; }
+
+/* 箇条書き */
+.d-list { margin: .15em 0; }
+.d-li { display: flex; gap: .25em; margin: .08em 0; }
+.d-mk { flex: none; min-width: 1.1em; text-align: left; }
+.d-li-num .d-mk, .d-li-paren .d-mk, .d-li-roman .d-mk { min-width: 2em; }
+.d-lt { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+/* 表 */
+.d-table-wrap { margin: .45em 0; }
+.d-table { border-collapse: collapse; margin: 0 auto; line-height: 1.5; }
+.d-table th, .d-table td { border: .3mm solid #333; padding: .3em .55em; vertical-align: middle; text-align: center; }
+.d-table th { background: #e4e4e4; font-family: var(--head-font); font-weight: 700; white-space: nowrap; }
+.d-table .katex { white-space: nowrap; }
+
+/* 枠 */
+.d-box {
+  margin: .6em 0;
+  border: .4mm solid var(--rule);
+  border-radius: 2.2mm;
+  overflow: hidden;
+  break-inside: avoid;
+}
+.d-box-title {
+  background: #3b3b3b;
+  color: #fff;
+  font: 700 .95em/1.5 var(--head-font);
+  padding: .28em .85em;
+  letter-spacing: .03em;
+}
+.d-box-body { padding: .4em .9em .5em; }
+.d-box-shaded { border: 0; background: #e8e8e8; border-radius: 1.6mm; }
+.d-box-frame { border-width: .3mm; border-radius: 1.2mm; }
+
+/* 余白・解答欄 */
+.d-space { position: relative; margin: .5em 0; box-sizing: border-box; }
+.d-space-box { border: .3mm solid #333; }
+.d-space-lines { background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(2em - 1px), #9a9a9a calc(2em - 1px), #9a9a9a 2em); }
+.d-space-label { position: absolute; top: .2em; left: .5em; font: 600 .8em/1.4 var(--head-font); color: #444; }
+
+.d-hr { border: 0; border-top: .3mm solid #555; margin: .7em 0; }
+
+/* ---- 印刷用ページ ---- */
+.pages { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 8px 0 24px; }
+.page {
+  position: relative;
+  width: var(--pw);
+  height: var(--ph);
+  box-sizing: border-box;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .12), 0 6px 20px rgba(0, 0, 0, .1);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.pg-head {
+  flex: none;
+  height: 8mm;
+  box-sizing: border-box;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1em;
+  padding-bottom: 1.2mm;
+  margin-bottom: 0;
+  border-bottom: .25mm solid #777;
+  font: 500 .78em/1.2 var(--head-font);
+  color: #333;
+}
+.pg-body { flex: 1; min-height: 0; padding-top: 0; }
+.pg-head + .pg-body { padding-top: 0; }
+.pg-foot { position: absolute; left: 0; right: 0; bottom: 5mm; text-align: center; font: .78em/1 var(--head-font); color: #333; }
+.paper-A4 { --gap: 8mm; }
+.paper-B5 { --gap: 7mm; }
+.pg-cols.n2 { display: grid; grid-template-columns: minmax(0, 1fr) var(--gap) minmax(0, 1fr); }
+.pg-cols.n1 { display: block; }
+.pg-rule { justify-self: center; width: 0; border-left: .25mm solid #999; }
+.pi { display: flow-root; }
+.pg-col { min-width: 0; }
+
+.measure-host { position: absolute; left: -20000px; top: 0; visibility: hidden; pointer-events: none; }
+.measure { width: max-content; }
+
+@media print {
+  @page { margin: 0; }
+  html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+  body > #app > *:not(.preview), .preview > *:not(.pages-wrap), #kbd-primer, .ML__keyboard, .toast { display: none !important; }
+  .screen { min-height: 0 !important; display: block !important; }
+  .pages-wrap { padding: 0 !important; margin: 0 !important; overflow: visible !important; }
+  .pages { zoom: 1 !important; display: block !important; padding: 0 !important; gap: 0 !important; }
+  .page { box-shadow: none !important; margin: 0 !important; height: calc(var(--ph) - 1mm); break-after: page; page-break-after: always; }
+  .page:last-child { break-after: auto; page-break-after: auto; }
+}
