@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { BLOCK_LABELS, computeSectionNumbers, computeTags, makeBlock, type Block, type BoxBlock, type Doc, type HeadingBlock, type ListBlock, type MathBlock, type ParaBlock, type SpaceBlock, type TableBlock, type DocSettings } from '../model';
 import { useDocEditor } from '../useDoc';
 import { BlockView, Ctx, addInsideBox, type EditorCtx } from './Blocks';
-import { activeEditable, focusKey, getEditable, insertMathChip, insertTextAtCaret, primeKeyboard, toggleFormat, toggleWavy } from '../editables';
+import { activeEditable, focusKey, formatState, formatTick, getEditable, insertMathChip, insertTextAtCaret, primeKeyboard, toggleFormat, type FmtState } from '../editables';
 import { confirmDialog, openMath, useStore } from '../state';
 import { duplicateBlock, findBlock, insertAfter, locate, moveBlock, removeBlock, updateBlock } from '../ops';
 import { Sheet, Seg } from './ui';
@@ -170,8 +170,29 @@ export function Editor({ initial, onBack, onPreview }: Props) {
 
 const SYMBOLS = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩', '※', '▶', '■', '●', '○', '△', '→', '⇔', '∴', '∵', '「', '」', '…'];
 
+/** カーソル位置で効いている書式（ボタンの表示用）。カーソルが動くたびに更新する */
+function useFormatState(): FmtState {
+  const [st, setSt] = useState<FmtState>(() => formatState(activeEditable.get()));
+  useEffect(() => {
+    const upd = () => setSt(formatState(activeEditable.get()));
+    document.addEventListener('selectionchange', upd);
+    document.addEventListener('input', upd, true);
+    const un1 = formatTick.subscribe(upd);
+    const un2 = activeEditable.subscribe(upd);
+    upd();
+    return () => {
+      document.removeEventListener('selectionchange', upd);
+      document.removeEventListener('input', upd, true);
+      un1();
+      un2();
+    };
+  }, []);
+  return st;
+}
+
 function FormatBar({ inset, onMath }: { inset: number; onMath: () => void }) {
   const [sym, setSym] = useState(false);
+  const st = useFormatState();
   const keep = (e: Event) => e.preventDefault();
   const key = () => activeEditable.get() ?? '';
   return (
@@ -183,9 +204,9 @@ function FormatBar({ inset, onMath }: { inset: number; onMath: () => void }) {
       )}
       <div class="fmtrow">
         <button class="fmt accent" onPointerDown={keep} onClick={onMath}>∑ 数式</button>
-        <button class="fmt" aria-label="太字" onPointerDown={keep} onClick={() => toggleFormat('bold', key())}><b>B</b></button>
-        <button class="fmt" aria-label="下線" onPointerDown={keep} onClick={() => toggleFormat('underline', key())}><u>U</u></button>
-        <button class="fmt" aria-label="波線" onPointerDown={keep} onClick={() => toggleWavy(key())}><span class="wavy">波</span></button>
+        <button class={`fmt ${st.bold ? 'on' : ''}`} aria-label="太字" aria-pressed={st.bold} onPointerDown={keep} onClick={() => toggleFormat('bold', key())}><b>B</b></button>
+        <button class={`fmt ${st.underline ? 'on' : ''}`} aria-label="下線" aria-pressed={st.underline} onPointerDown={keep} onClick={() => toggleFormat('underline', key())}><u>U</u></button>
+        <button class={`fmt ${st.wavy ? 'on' : ''}`} aria-label="波線" aria-pressed={st.wavy} onPointerDown={keep} onClick={() => toggleFormat('wavy', key())}><span class="wavy">波</span></button>
         <button class={`fmt ${sym ? 'on' : ''}`} aria-label="記号" onPointerDown={keep} onClick={() => setSym(!sym)}>①※</button>
         <button class="fmt done" onPointerDown={keep} onClick={() => { (document.activeElement as HTMLElement | null)?.blur(); activeEditable.set(null); }}>完了</button>
       </div>
