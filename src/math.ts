@@ -14,6 +14,9 @@ const MACROS: Record<string, string> = {
 const cache = new Map<string, string>();
 
 export function renderMath(tex: string, display = false): string {
+  // □数字（\boxed{数字}）は、数式の四角（余白が広い）ではなく、文字の大きさの小さな四角で描く
+  const boxed = !display && /^\s*\\boxed\{(\d{1,3})\}\s*$/.exec(tex);
+  if (boxed) return `<span class="boxnum">${boxed[1]}</span>`;
   const key = (display ? 'D' : 'I') + tex;
   const hit = cache.get(key);
   if (hit !== undefined) return hit;
