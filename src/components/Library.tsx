@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { DocMeta } from '../model';
 import { deleteDoc, exportBackup, isMemoryOnly, listDocs, loadDoc, onIndexChange, saveDoc, saveFile } from '../storage';
 import { syncStatus } from '../sync/state';
+import { updateStore } from '../pwa';
 import { useStore } from '../state';
 import { confirmDialog } from '../state';
 import { cloneBlock, uid } from '../model';
@@ -27,6 +28,7 @@ export function Library({ onOpen, onNew, onSample, onSettings }: Props) {
   const [docs, setDocs] = useState<DocMeta[] | null>(null);
   const [menu, setMenu] = useState<DocMeta | null>(null);
   const sync = useStore(syncStatus);
+  const upd = useStore(updateStore);
 
   const refresh = () => listDocs().then(setDocs);
   useEffect(() => {
@@ -67,9 +69,15 @@ export function Library({ onOpen, onNew, onSample, onSettings }: Props) {
             <p>コードなしで、数式ノートとプリントを作る</p>
           </div>
         </div>
-        {/* 同期・バックアップは設定の画面へ。同期で問題があるときだけ、小さな印を付ける */}
-        <button class="icon-btn lib-gear" aria-label={sync.phase === 'error' ? '設定（同期に問題があります）' : '設定'} onClick={onSettings}>
-          ⚙{sync.phase === 'error' && <span class="gear-alert" aria-hidden="true" />}
+        {/* 同期・バックアップ・更新は設定の画面へ。新しい版があれば青い点、同期に問題があれば赤い点 */}
+        <button
+          class="icon-btn lib-gear"
+          aria-label={['設定', upd.available ? '（新しいバージョンがあります）' : '', sync.phase === 'error' ? '（同期に問題があります）' : ''].join('')}
+          onClick={onSettings}
+        >
+          ⚙
+          {upd.available && <span class="gear-dot update" aria-hidden="true" />}
+          {sync.phase === 'error' && <span class="gear-dot alert" aria-hidden="true" />}
         </button>
       </header>
 

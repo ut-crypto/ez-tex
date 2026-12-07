@@ -1,8 +1,51 @@
 // 設定の画面：端末どうしの同期（アカウント）と、バックアップの書き出し・読み込み
 import { useRef } from 'preact/hooks';
 import { exportBackup, importBackup, saveFile } from '../storage';
-import { toast } from '../state';
+import { toast, useStore } from '../state';
+import { applyUpdate, BUILD_TIME, checkForUpdate, updateStore } from '../pwa';
 import { SyncCard } from './SyncPanel';
+
+function fmtTime(t: number | string | null): string {
+  if (!t) return '';
+  const d = new Date(t);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+/** アプリの更新：新しい版があれば、好きなときに読み込み直して入れる */
+function UpdateCard() {
+  const u = useStore(updateStore);
+  return (
+    <section class={`set-card ${u.available ? 'has-update' : ''}`} aria-label="アプリの更新">
+      <h2>アプリの更新</h2>
+      {!u.supported ? (
+        <p class="set-text">この画面では更新を確かめられません（公開中のアプリで使えます）。</p>
+      ) : u.available ? (
+        <>
+          <p class="set-text"><span class="upd-dot" aria-hidden="true" />新しいバージョンがあります。</p>
+          <div class="set-actions">
+            <button class="btn update" onClick={() => void applyUpdate()}>更新する（読み込み直す）</button>
+          </div>
+          <p class="hint">画面が一度読み込み直されます。ノートは自動で保存されているので消えません。</p>
+        </>
+      ) : (
+        <>
+          <p class="set-text">最新の状態です{u.lastChecked ? `（確認：${fmtTime(u.lastChecked)}）` : ''}。</p>
+          <div class="set-actions">
+            <button class="btn" disabled={u.checking} onClick={async () => {
+              await checkForUpdate();
+              if (!updateStore.get().available) toast('最新の状態です');
+            }}>{u.checking ? '確かめています…' : '更新を確認'}</button>
+          </div>
+        </>
+      )}
+      <p class="hint">
+        この版：{fmtTime(BUILD_TIME)}
+        {u.supported && (u.offlineReady ? '　・オフラインでも使えます' : '　・オフラインの準備中')}
+      </p>
+    </section>
+  );
+}
 
 function backupName(): string {
   const d = new Date();
@@ -35,6 +78,7 @@ export function Settings({ onBack }: { onBack: () => void }) {
         <div class="topbar-title">設定</div>
       </header>
       <div class="settings-body">
+        <UpdateCard />
         <SyncCard />
 
         <section class="set-card" aria-label="バックアップ">

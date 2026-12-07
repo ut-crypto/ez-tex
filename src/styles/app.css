@@ -293,7 +293,13 @@ body {
 .lib-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .brand { display: flex; align-items: center; gap: 14px; }
 .lib-gear { position: relative; margin: -2px -8px 0 0; color: var(--muted); font-size: 24px; }
-.gear-alert { position: absolute; top: 8px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
+/* ⚙ の印：右上の青＝新しいバージョンがある、右下の赤＝同期に問題がある */
+.gear-dot { position: absolute; right: 6px; width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 2px var(--bg); }
+.gear-dot.update { top: 6px; background: #1a73e8; }
+.gear-dot.alert { bottom: 6px; background: var(--accent); }
+.upd-dot { display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; background: #1a73e8; vertical-align: middle; }
+.set-card.has-update { border-color: #9cc0f5; }
+.btn.update { background: #1a73e8; border-color: #1a73e8; color: #fff; }
 
 /* ---- 設定の画面 ---- */
 .settings-body { width: min(720px, 100%); margin: 0 auto; padding: 16px 16px calc(40px + env(safe-area-inset-bottom)); }

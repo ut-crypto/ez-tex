@@ -5,6 +5,9 @@ import { VitePWA } from 'vite-plugin-pwa';
 // 相対パスでビルドするので、GitHub Pages のサブパス（/ez-tex/）でもそのまま動く
 export default defineConfig({
   base: './',
+  define: {
+    __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+  },
   plugins: [
     preact(),
     VitePWA({
