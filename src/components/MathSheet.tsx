@@ -78,15 +78,27 @@ function MathSheetInner({ req }: { req: MathRequest }) {
     kbd.layouts = LAYOUTS as unknown as typeof kbd.layouts;
     // 右上の編集ボタン（元に戻す等）はタブと重なるので出さず、シート側にボタンを置く
     kbd.editToolbar = 'none';
-    const onGeo = () => setKbH(kbd.visible ? kbd.boundingRect.height : 0);
+    // キーボードの本当の高さ。boundingRect はキーの部分だけで、上の余白と
+    // iPhone 下端（ホームバー）の余白を含まないので、背景の板の高さを測る
+    const measure = () => {
+      if (!kbd.visible) return 0;
+      const bd = document.querySelector<HTMLElement>('.ML__keyboard > .MLK__backdrop');
+      return Math.max(bd?.offsetHeight ?? 0, kbd.boundingRect.height);
+    };
+    const onGeo = () => setKbH(measure());
     kbd.addEventListener('geometrychange', onGeo);
     kbd.addEventListener('virtual-keyboard-toggle', onGeo);
+    window.addEventListener('resize', onGeo);
     const t = setTimeout(() => { mf.focus(); kbd.show({ animate: true }); }, 30);
+    // 表示アニメーションの後にもう一度測る
+    const t2 = setTimeout(onGeo, 400);
     document.body.classList.add('math-open');
     return () => {
       clearTimeout(t);
+      clearTimeout(t2);
       kbd.removeEventListener('geometrychange', onGeo);
       kbd.removeEventListener('virtual-keyboard-toggle', onGeo);
+      window.removeEventListener('resize', onGeo);
       kbd.hide({ animate: false });
       mf.remove();
       document.body.classList.remove('math-open');
@@ -133,7 +145,11 @@ function MathSheetInner({ req }: { req: MathRequest }) {
       <div class="msheet" style={{ bottom: `${kbH}px`, maxHeight: `calc(100dvh - ${kbH}px)` }}>
         <div class="msheet-head">
           <button class="btn ghost" onPointerDown={keep} onClick={cancel}>キャンセル</button>
-          <div class="msheet-title">{req.mode === 'block' ? '数式' : '文中の数式'}</div>
+          {/* 見出しの位置に「1つ戻す／やり直す」を置く（狭い画面でも1行に収まるように） */}
+          <span class="msheet-undo">
+            <button class="icon-btn small" aria-label="数式の入力を1つ戻す" onPointerDown={keep} onClick={() => { mfRef.current?.executeCommand('undo'); setLatex(mfRef.current?.value ?? ''); }}>↶</button>
+            <button class="icon-btn small" aria-label="数式の入力をやり直す" onPointerDown={keep} onClick={() => { mfRef.current?.executeCommand('redo'); setLatex(mfRef.current?.value ?? ''); }}>↷</button>
+          </span>
           <button class="btn primary" onPointerDown={keep} onClick={done}>完了</button>
         </div>
         <div class="mf-host" ref={host} />
@@ -141,10 +157,6 @@ function MathSheetInner({ req }: { req: MathRequest }) {
           <button class={`chip ${panel === 'text' ? 'on' : ''}`} onPointerDown={keep} onClick={() => toggle('text')}>あ 日本語</button>
           <button class={`chip ${panel === 'presets' ? 'on' : ''}`} onPointerDown={keep} onClick={() => toggle('presets')}>定番・最近の式</button>
           <button class={`chip ${panel === 'code' ? 'on' : ''}`} onPointerDown={keep} onClick={() => toggle('code')}>LaTeX</button>
-          <span class="msheet-undo">
-            <button class="icon-btn small" aria-label="数式の入力を1つ戻す" onPointerDown={keep} onClick={() => { mfRef.current?.executeCommand('undo'); setLatex(mfRef.current?.value ?? ''); }}>↶</button>
-            <button class="icon-btn small" aria-label="数式の入力をやり直す" onPointerDown={keep} onClick={() => { mfRef.current?.executeCommand('redo'); setLatex(mfRef.current?.value ?? ''); }}>↷</button>
-          </span>
           {req.mode === 'block' && (
             <span class="seg small" role="group" aria-label="式番号">
               <button class={tag.mode === 'none' ? 'on' : ''} onPointerDown={keep} onClick={() => setTag({ ...tag, mode: 'none' })}>番号なし</button>
