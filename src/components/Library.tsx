@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { DocMeta } from '../model';
-import { deleteDoc, exportBackup, importBackup, isMemoryOnly, listDocs, loadDoc, saveDoc, saveFile } from '../storage';
+import { deleteDoc, exportBackup, importBackup, isMemoryOnly, listDocs, loadDoc, onIndexChange, saveDoc, saveFile } from '../storage';
+import { SyncCard } from './SyncPanel';
 import { confirmDialog, toast } from '../state';
 import { cloneBlock, uid } from '../model';
 import { Sheet } from './ui';
@@ -26,7 +27,11 @@ export function Library({ onOpen, onNew, onSample }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const refresh = () => listDocs().then(setDocs);
-  useEffect(() => { void refresh(); }, []);
+  useEffect(() => {
+    void refresh();
+    // 同期でノートが増えたり変わったりしたら、一覧を描き直す
+    return onIndexChange(() => { void refresh(); });
+  }, []);
 
   const backupName = () => {
     const d = new Date();
@@ -88,6 +93,8 @@ export function Library({ onOpen, onNew, onSample }: Props) {
         <button class="btn big primary" onClick={onNew}>＋ 新しいノート</button>
         <button class="btn big" onClick={onSample}>サンプルを開く</button>
       </div>
+
+      <SyncCard />
 
       {isMemoryOnly() && (
         <div class="notice warn">この画面では端末に保存できません（プライベートブラウズなど）。閉じる前にバックアップを書き出してください。</div>

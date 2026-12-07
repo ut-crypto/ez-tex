@@ -19,6 +19,7 @@ LaTeX のコードを覚えなくても、スマホで数式入りのノート�
 - **印刷・PDF**：A4／B5、1段／2段、文字サイズ小・中・大、ページ上部の共通の文字、ページ番号（下の中央／上の左に黒丸／見開きの外側、開始番号も指定可）、ページ下の横線。
   ページ割りはアプリが行い、表や長い数式は段の幅に合わせて自動で縮小します
 - **保存**：端末内に自動保存（アカウント不要）。バックアップファイルの書き出し・読み込みで機種変更にも対応
+- **端末どうしの同期**：Google かメールアドレスでログインすると、スマホと PC などで同じノートを使える（Firebase）。オフラインで書いた分はつながったときに送る。2台で同じノートを同時に変えたときは、新しい方を残し、もう一方を「（別の端末の版）」として残す
 - **オフライン**：一度開けば、ネットがなくても使えます。ホーム画面に追加するとアプリのように全画面で使えます
 - 元に戻す／やり直す
 
@@ -44,6 +45,26 @@ LaTeX のコードを覚えなくても、スマホで数式入りのノート�
 
 公開先の URL は `https://<ユーザー名>.github.io/ez-tex/` です。
 
+## 同期の仕組み（Firebase）
+
+- 設定は `src/firebase-config.ts`（Firebase コンソールのウェブアプリの設定値。公開用の値）
+- ノートは `users/{ユーザー}/docs/{ノート}`、写真・図は `users/{ユーザー}/images/{画像}_{番号}` に入る（1件 1MB の上限があるので画像は小分け）
+- Firestore のルールで、ログインした本人だけが自分の分を読み書きできるようにする：
+
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}
+```
+
+- Authentication では「メール / パスワード」と「Google」を有効にし、承認済みドメインに公開先（`ut-crypto.github.io`）を入れる
+- 手元での試験は Firebase エミュレーター（認証 9099・Firestore 8085）で行える。localhost で開き、`localStorage['ez-tex:emulator'] = '1'` にするとエミュレーターにつながる
+
 ## 開発
 
 ```bash
@@ -65,3 +86,5 @@ node scripts/make-icons.mjs   # アイコン画像の作り直し（Playwright �
 | `src/render.ts`, `src/paginate.ts`, `src/styles/doc.css` | 誌面の見た目とページ割り（印刷・PDF） |
 | `src/storage.ts` | 端末内保存とバックアップ |
 | `src/image.ts` | 写真・図の取り込み（縮小・回転） |
+| `src/sync/` | 端末どうしの同期（`engine.ts` が Firebase とのやり取り。設定があるときだけ読み込む） |
+| `src/components/SyncPanel.tsx` | 同期のカードとログインの画面 |

@@ -81,15 +81,43 @@ function updateIndex(fn: (idx: DocMeta[]) => DocMeta[]): Promise<void> {
   return indexQueue;
 }
 
-export async function saveDoc(doc: Doc): Promise<void> {
+// ---- 変更の知らせ（同期用） ----
+// この端末で保存・削除したときに知らせる。同期で受け取った変更を書き込むときは fromSync を付け、
+// 送り返さないようにする。
+export type LocalChange = { id: string; deleted: boolean };
+const changeListeners = new Set<(c: LocalChange) => void>();
+export function onLocalChange(fn: (c: LocalChange) => void): () => void {
+  changeListeners.add(fn);
+  return () => { changeListeners.delete(fn); };
+}
+/** 一覧（ノートの目次）が変わったときの知らせ。ノート一覧の画面を描き直すのに使う */
+const indexListeners = new Set<() => void>();
+export function onIndexChange(fn: () => void): () => void {
+  indexListeners.add(fn);
+  return () => { indexListeners.delete(fn); };
+}
+
+export async function saveDoc(doc: Doc, opts: { fromSync?: boolean } = {}): Promise<void> {
   await kset('doc:' + doc.id, doc);
   const meta: DocMeta = { id: doc.id, title: doc.title, updatedAt: doc.updatedAt, createdAt: doc.createdAt };
   await updateIndex((idx) => [meta, ...idx.filter((m) => m.id !== doc.id)]);
+  indexListeners.forEach((f) => f());
+  if (!opts.fromSync) changeListeners.forEach((f) => f({ id: doc.id, deleted: false }));
 }
 
-export async function deleteDoc(id: string): Promise<void> {
+export async function deleteDoc(id: string, opts: { fromSync?: boolean } = {}): Promise<void> {
   await kdel('doc:' + id);
   await updateIndex((idx) => idx.filter((m) => m.id !== id));
+  indexListeners.forEach((f) => f());
+  if (!opts.fromSync) changeListeners.forEach((f) => f({ id, deleted: true }));
+}
+
+/** 同期の記録など、ノート以外の小さなデータの読み書き */
+export async function getMeta<T>(key: string): Promise<T | undefined> {
+  return kget<T>('meta:' + key);
+}
+export async function setMeta(key: string, value: unknown): Promise<void> {
+  await kset('meta:' + key, value);
 }
 
 interface BackupFile {

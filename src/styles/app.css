@@ -310,6 +310,27 @@ body {
 .lib-foot h2 { margin: 0 0 6px; font-size: 16px; color: var(--ink); }
 .lib-foot .lib-actions { margin: 10px 0; }
 
+/* ---- 同期 ---- */
+.sync-card { margin: 0 0 18px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.sync-card h2 { margin: 0 0 6px; font-size: 15px; }
+.sync-text { margin: 0 0 10px; font-size: 14px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.sync-who { margin: -4px 0 10px; font-size: 13px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sync-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.sync-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #9aa0a6; }
+.sync-dot.synced { background: #2e7d32; }
+.sync-dot.syncing { background: #c8a21d; animation: blink 1s ease-in-out infinite; }
+.sync-dot.offline { background: #9aa0a6; }
+.sync-dot.error { background: var(--accent); }
+@keyframes blink { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .sync-dot.syncing { animation: none; } }
+.btn.google { gap: 10px; margin: 6px 0; }
+.g-mark { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 1px solid var(--line); color: #4285f4; font: 700 14px/1 Arial, sans-serif; }
+.or { display: flex; align-items: center; gap: 10px; margin: 14px 0 10px; color: var(--muted); font-size: 12px; }
+.or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.login-form { display: grid; gap: 10px; margin: 12px 0 6px; }
+.login-form label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.form-error { margin: 0; padding: 8px 10px; border-radius: 8px; background: #fdecea; color: #a1261a; font-size: 13px; }
+
 /* ---- 印刷プレビュー ---- */
 .preview-tools { padding: 8px 12px 4px; width: min(760px, 100%); margin: 0 auto; }
 .tools-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }

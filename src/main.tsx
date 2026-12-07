@@ -5,8 +5,12 @@ import './styles/doc.css';
 import { App } from './app';
 import { toast } from './state';
 import { registerSW } from 'virtual:pwa-register';
+import { startSync } from './sync';
 
 render(<App />, document.getElementById('app')!);
+
+// 端末どうしの同期（Firebase の設定があるときだけ動く）
+startSync();
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   const updateSW = registerSW({
