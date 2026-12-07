@@ -10,6 +10,7 @@ import { duplicateBlock, findBlock, insertAfter, locate, moveBlock, removeBlock,
 import { Sheet, Seg } from './ui';
 import { PagesView } from './Preview';
 import { useBottomBarStyle } from '../viewport';
+import { openEditor } from '../sync/state';
 
 interface Props { initial: Doc; onBack: () => void; onPreview: (doc: Doc) => void }
 
@@ -38,6 +39,13 @@ export function Editor({ initial, onBack, onPreview }: Props) {
     openMenu: (id) => { blurActive(); setSelected(id); setSheet('menu'); },
     openAdd: (t) => { blurActive(); setAddTarget(t); setSheet('add'); },
   }), [ed.apply]);
+
+  // 同期側に「いま開いているノート」と「保存前の変更があるか」を知らせる
+  useEffect(() => {
+    const me = { id: doc.id, dirty: ed.isDirty };
+    openEditor.current = me;
+    return () => { if (openEditor.current === me) openEditor.current = null; };
+  }, [doc.id, ed.isDirty]);
 
   const tags = useMemo(() => computeTags(doc.blocks), [doc.blocks]);
   const nums = useMemo(() => computeSectionNumbers(doc.blocks), [doc.blocks]);

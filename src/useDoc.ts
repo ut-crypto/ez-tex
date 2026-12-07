@@ -15,6 +15,8 @@ export interface DocEditor {
   canUndo: boolean;
   canRedo: boolean;
   flush: () => Promise<void>;
+  /** まだ端末に保存していない変更があるか */
+  isDirty: () => boolean;
 }
 
 export function useDocEditor(initial: Doc): DocEditor {
@@ -88,5 +90,6 @@ export function useDocEditor(initial: Doc): DocEditor {
     };
   }, [flush]);
 
-  return { doc, apply, undo, redo, canUndo: undoStack.current.length > 0, canRedo: redoStack.current.length > 0, flush };
+  const isDirty = useCallback(() => dirty.current, []);
+  return { doc, apply, undo, redo, canUndo: undoStack.current.length > 0, canRedo: redoStack.current.length > 0, flush, isDirty };
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { decompressFromEncodedURIComponent } from 'lz-string';
 import { Library } from './components/Library';
 import { Editor } from './components/Editor';
@@ -9,6 +9,7 @@ import { newDoc, normalizeDoc, uid, type Doc } from './model';
 import { loadDoc, requestPersist, saveDoc } from './storage';
 import { sampleDoc } from './sample';
 import { toast } from './state';
+import { onSyncEvent } from './sync/state';
 
 type Route =
   | { view: 'library' }
@@ -38,6 +39,29 @@ function go(hash: string) {
 export function App() {
   const [route, setRoute] = useState<Route>(parseHash);
   const [doc, setDoc] = useState<Doc | null>(null);
+  // 別の端末での変更を反映するとき、編集画面を作り直すための番号
+  const [epoch, setEpoch] = useState(0);
+  const routeRef = useRef(route);
+  routeRef.current = route;
+
+  // 同期からの知らせ：開いているノートが別の端末で変わった・消えた・同時に変えられた
+  useEffect(() => onSyncEvent((e) => {
+    const r = routeRef.current;
+    const openId = r.view === 'editor' || r.view === 'preview' ? r.id : null;
+    if (e.type === 'remote-update' && e.id === openId) {
+      void loadDoc(e.id).then((d) => {
+        if (!d) return;
+        setDoc(d);
+        setEpoch((n) => n + 1);
+        toast('別の端末での変更を反映しました');
+      });
+    } else if (e.type === 'remote-delete' && e.id === openId) {
+      toast('このノートは別の端末で削除されました');
+      go('#/');
+    } else if (e.type === 'conflict') {
+      toast(`「${e.title}」が2つの端末で同時に変更されたため、片方を「（別の端末の版）」として残しました`, undefined, 6000);
+    }
+  }), []);
 
   useEffect(() => {
     const on = () => setRoute(parseHash());
@@ -82,7 +106,7 @@ export function App() {
     );
   } else if (doc && doc.id === route.id) {
     screen = route.view === 'editor' ? (
-      <Editor key={doc.id} initial={doc} onBack={() => go('#/')} onPreview={(d) => { setDoc(d); go(`#/p/${d.id}`); }} />
+      <Editor key={`${doc.id}:${epoch}`} initial={doc} onBack={() => go('#/')} onPreview={(d) => { setDoc(d); go(`#/p/${d.id}`); }} />
     ) : (
       <Preview
         doc={doc}
