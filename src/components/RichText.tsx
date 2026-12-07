@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { renderRich, sanitize, textToRich } from '../rich';
 import { activeEditable, caretAtStart, extractAfterCaret, register, unregister, updateMathChip } from '../editables';
 import { openMath } from '../state';
@@ -22,6 +22,9 @@ export function RichText(p: Props) {
   const last = useRef<string | null>(null);
   const props = useRef(p);
   props.current = p;
+  // 空かどうか（案内文を出すため）。class を直接書き換えると、見出しの種類を変えたときに
+  // Preact が class を付け直して消えてしまうので、状態として持つ
+  const [empty, setEmpty] = useState(!p.html);
 
   // 外から中身が変わったとき（元に戻す・結合など）だけ DOM を書き換える
   useLayoutEffect(() => {
@@ -29,7 +32,7 @@ export function RichText(p: Props) {
     if (last.current !== p.html) {
       el.innerHTML = renderRich(p.html, true);
       last.current = p.html;
-      el.classList.toggle('empty', !p.html);
+      setEmpty(!p.html);
     }
   }, [p.html]);
 
@@ -43,7 +46,7 @@ export function RichText(p: Props) {
     const el = ref.current;
     if (!el || !el.isConnected) return; // 消えたブロック（結合・削除の直後）
     const html = sanitize(el.innerHTML);
-    el.classList.toggle('empty', !html);
+    setEmpty(!html);
     if (html !== last.current) {
       last.current = html;
       props.current.onChange(html);
@@ -60,7 +63,7 @@ export function RichText(p: Props) {
         const after = sanitize(extractAfterCaret(el));
         const before = sanitize(el.innerHTML);
         last.current = before;
-        el.classList.toggle('empty', !before);
+        setEmpty(!before);
         props.current.onEnter(before, after);
         return;
       }
@@ -97,7 +100,7 @@ export function RichText(p: Props) {
   return (
     <div
       ref={ref}
-      class={`rt ${p.class ?? ''}`}
+      class={`rt ${p.class ?? ''}${empty ? ' empty' : ''}`}
       contentEditable
       role="textbox"
       aria-multiline={!p.singleLine}

@@ -2,10 +2,10 @@
 import { createContext } from 'preact';
 import { memo } from 'preact/compat';
 import { useContext } from 'preact/hooks';
-import type { Block, BoxBlock, Doc, HeadingBlock, InnerBlock, ListBlock, MathBlock, ParaBlock, SpaceBlock, TableBlock } from '../model';
+import type { Block, BoxBlock, Doc, HeadingBlock, ImageBlock, InnerBlock, ListBlock, MathBlock, ParaBlock, SpaceBlock, TableBlock } from '../model';
 import { makeBlock } from '../model';
 import { RichText } from './RichText';
-import { mathBlockHTML } from '../render';
+import { mathBlockHTML, safeImageSrc } from '../render';
 import { richIsEmpty, richToText } from '../rich';
 import { focusKey } from '../editables';
 import { openMath } from '../state';
@@ -20,7 +20,8 @@ export interface EditorCtx {
 }
 export const Ctx = createContext<EditorCtx>(null as unknown as EditorCtx);
 
-interface BlockProps { block: Block; selected: string | null; tag?: string; num?: number; tags: Map<string, string> }
+/** twoCol: 文書が2段組みか（全幅のしるしを出すため。枠の中のブロックには渡さない） */
+interface BlockProps { block: Block; selected: string | null; tag?: string; num?: number; tags: Map<string, string>; twoCol?: boolean }
 
 function setHtml<T extends Block>(ctx: EditorCtx, id: string, patch: (b: T) => T, key: string) {
   ctx.apply((d) => updateBlock(d, id, (b) => patch(b as T)), key);
@@ -33,7 +34,7 @@ function focusPrev(ctx: EditorCtx, key: string) {
   if (i > 0) focusKey(keys[i - 1], 'end');
 }
 
-export const BlockView = memo(function BlockView({ block, selected, tag, num, tags }: BlockProps) {
+export const BlockView = memo(function BlockView({ block, selected, tag, num, tags, twoCol }: BlockProps) {
   const ctx = useContext(Ctx);
   const isSel = selected === block.id;
   const inner = (() => {
@@ -48,11 +49,13 @@ export const BlockView = memo(function BlockView({ block, selected, tag, num, ta
       case 'hr': return <hr class="d-hr" />;
       case 'pagebreak': return <div class="brk">改ページ</div>;
       case 'colbreak': return <div class="brk">段替え（2段組みのとき）</div>;
+      case 'image': return <ImageView b={block} selected={isSel} />;
     }
   })();
+  const spanning = !!twoCol && 'span' in block && !!block.span;
   return (
     <div
-      class={`blk blk-${block.type} ${isSel ? 'sel' : ''}`}
+      class={`blk blk-${block.type} ${isSel ? 'sel' : ''} ${spanning ? 'spanning' : ''}`}
       data-id={block.id}
       onPointerDown={(e) => {
         // 枠の中のブロックを押したときは、内側のブロックを選ぶ
@@ -60,6 +63,7 @@ export const BlockView = memo(function BlockView({ block, selected, tag, num, ta
         ctx.select(block.id);
       }}
     >
+      {spanning && <span class="span-badge" aria-label="2段をまたいで全幅">全幅</span>}
       {inner}
       {isSel && (
         <button class="blk-handle" aria-label="このブロックの操作" onPointerDown={(e) => e.stopPropagation()} onClick={() => ctx.openMenu(block.id)}>
@@ -68,18 +72,19 @@ export const BlockView = memo(function BlockView({ block, selected, tag, num, ta
       )}
     </div>
   );
-}, (a, b) => a.block === b.block && a.tag === b.tag && a.num === b.num && (a.selected === b.selected || (a.block.type !== 'box' && a.selected !== a.block.id && b.selected !== b.block.id)) && (a.block.type !== 'box' || a.tags === b.tags));
+}, (a, b) => a.block === b.block && a.tag === b.tag && a.num === b.num && a.twoCol === b.twoCol && (a.selected === b.selected || (a.block.type !== 'box' && a.selected !== a.block.id && b.selected !== b.block.id)) && (a.block.type !== 'box' || a.tags === b.tags));
 
 function HeadingView({ b, num }: { b: HeadingBlock; num?: number }) {
   const ctx = useContext(Ctx);
-  const cls = b.level === 'title' ? 'd-title' : b.level === 'section' ? 'd-sec' : 'd-sub';
-  const ph = b.level === 'title' ? 'タイトル（例：第24回 平面上の曲線）' : b.level === 'section' ? '見出し' : '小見出し';
+  const cls = ({ title: 'd-title', section: 'd-sec', sub: 'd-sub', band: 'd-band', tag: 'd-htag' } as const)[b.level];
+  const ph = ({ title: 'タイトル（例：第24回 平面上の曲線）', section: '見出し', sub: '小見出し', band: '見出し（■と帯）', tag: '例：(3)について' } as const)[b.level];
   return (
     <div class={cls}>
       {b.level === 'section' && num ? <span class="d-num">{num}</span> : null}
+      {b.level === 'band' ? <span class="d-band-mk" /> : null}
       <RichText
         k={b.id}
-        class="d-sec-t"
+        class={b.level === 'band' ? 'd-band-t' : b.level === 'tag' ? 'd-htag-t' : 'd-sec-t'}
         html={b.html}
         placeholder={ph}
         onFocus={() => ctx.select(b.id)}
@@ -102,6 +107,7 @@ function HeadingView({ b, num }: { b: HeadingBlock; num?: number }) {
           focusPrev(ctx, b.id);
         }}
       />
+      {b.level === 'band' ? <span class="d-band-bar" /> : null}
     </div>
   );
 }
@@ -265,20 +271,27 @@ function TableView({ b, selected }: { b: TableBlock; selected: boolean }) {
 function BoxView({ b, selected, tags }: { b: BoxBlock; selected: string | null; tags: Map<string, string> }) {
   const ctx = useContext(Ctx);
   const active = selected === b.id || b.children.some((c) => c.id === selected);
+  const field = (key: 'title' | 'sub', ph: string, cls?: string) => (
+    <RichText
+      k={`${b.id}:${key}`}
+      class={cls}
+      html={(key === 'title' ? b.title : b.sub) ?? ''}
+      singleLine
+      placeholder={ph}
+      onFocus={() => ctx.select(b.id)}
+      onChange={(html) => ctx.apply((d) => updateBlock(d, b.id, (x) => ({ ...(x as BoxBlock), [key]: html })), `text:${b.id}:${key}`)}
+    />
+  );
   return (
     <div class={`d-box d-box-${b.style}`}>
-      {b.style === 'titled' && (
-        <div class="d-box-title">
-          <RichText
-            k={`${b.id}:title`}
-            html={b.title}
-            singleLine
-            placeholder="枠のタイトル"
-            onFocus={() => ctx.select(b.id)}
-            onChange={(html) => ctx.apply((d) => updateBlock(d, b.id, (x) => ({ ...(x as BoxBlock), title: html })), 'text:' + b.id + ':title')}
-          />
+      {b.style === 'titled' && <div class="d-box-title">{field('title', '枠のタイトル')}</div>}
+      {b.style === 'problem' && (
+        <div class="d-prob-head">
+          {field('title', '第1問', 'd-prob-title')}
+          {field('sub', '出典など（任意）', 'd-prob-sub')}
         </div>
       )}
+      {b.style === 'legend' && <div class="d-legend">{field('title', '【改題】など')}</div>}
       <div class="d-box-body">
         {b.children.map((c: InnerBlock) => (
           <BlockView key={c.id} block={c} selected={selected} tag={tags.get(c.id)} tags={tags} />
@@ -289,6 +302,30 @@ function BoxView({ b, selected, tags }: { b: BoxBlock; selected: string | null; 
         )}
       </div>
     </div>
+  );
+}
+
+function ImageView({ b, selected }: { b: ImageBlock; selected: boolean }) {
+  const ctx = useContext(Ctx);
+  const src = safeImageSrc(b.src);
+  const w = Math.max(10, Math.min(100, b.width));
+  return (
+    <figure class={`d-fig d-fig-${b.align}`}>
+      {src
+        ? <img class="d-img" src={src} alt="" style={{ width: `${w}%`, aspectRatio: `${b.w} / ${b.h}` }} />
+        : <div class="d-img-empty" style={{ width: `${w}%`, aspectRatio: `${b.w} / ${b.h}` }}>（画像）</div>}
+      {(selected || !richIsEmpty(b.caption)) && (
+        <RichText
+          k={`${b.id}:cap`}
+          class="d-figcap"
+          html={b.caption}
+          singleLine
+          placeholder="キャプション（任意）"
+          onFocus={() => ctx.select(b.id)}
+          onChange={(html) => ctx.apply((d) => updateBlock(d, b.id, (x) => ({ ...(x as ImageBlock), caption: html })), `text:${b.id}:cap`)}
+        />
+      )}
+    </figure>
   );
 }
 

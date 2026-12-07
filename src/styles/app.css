@@ -92,6 +92,17 @@ button:disabled { opacity: .38; cursor: default; }
 .blk { position: relative; margin: 0 -8px; padding: 1px 8px; border-radius: 8px; }
 .blk.sel { box-shadow: 0 0 0 2px rgba(200, 55, 29, .42); }
 .d-box-body > .blk { margin: 0 -6px; padding: 1px 6px; }
+/* 2段組みで全幅にしたブロックのしるし */
+.blk.spanning { background: linear-gradient(90deg, rgba(28, 31, 35, .045), rgba(28, 31, 35, 0) 60%); }
+.span-badge { position: absolute; top: -9px; left: 4px; z-index: 4; padding: 1px 7px; border-radius: 7px; background: var(--ink); color: #fff; font: 700 10px/1.5 var(--ui-font); pointer-events: none; }
+.page-edit .d-figcap.rt { display: block; }
+.page-edit .d-fig { text-align: inherit; }
+.page-edit .d-fig-center { text-align: center; }
+.page-edit .d-fig-right { text-align: right; }
+.page-edit .d-legend { background: #fff; }
+.inline-field { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 14px; color: var(--muted); font-weight: 600; }
+.input.num { width: 7em; margin-top: 0 !important; }
+.add-hint { margin: 0 0 10px; }
 .blk-handle {
   position: absolute; top: -13px; right: -4px; z-index: 6;
   width: 40px; height: 28px; border: 0; border-radius: 14px;

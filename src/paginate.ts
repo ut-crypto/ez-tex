@@ -10,7 +10,7 @@ export const PAPERS = {
 } as const;
 
 const MM = 96 / 25.4; // 1mm あたりの CSS px
-const HEADER_MM = 8;
+const HEADER_MM = 9;
 const EPS = 0.5;
 
 interface Item { html: string; span: boolean; keep: boolean; kind: 'block' | 'pagebreak' | 'colbreak'; h: number }
@@ -29,16 +29,18 @@ function buildItems(doc: Doc): Item[] {
   const items: Item[] = [];
   for (const b of doc.blocks) {
     if (b.type === 'pagebreak' || b.type === 'colbreak') { items.push({ html: '', span: false, keep: false, kind: b.type, h: 0 }); continue; }
+    // 2段組みで「全幅」にしたブロックは、段をまたいでページの幅いっぱいに置く（タイトルは常に全幅）
+    const span = twoCol && (!!b.span || (b.type === 'heading' && b.level === 'title'));
     if (b.type === 'list') {
       // 箇条書きは項目ごとに段・ページをまたげるようにする
-      b.items.forEach((h, i) => items.push({ html: `<div class="d-list">${listItemHTML(b.style, i, h)}</div>`, span: false, keep: false, kind: 'block', h: 0 }));
+      b.items.forEach((h, i) => items.push({ html: `<div class="d-list">${listItemHTML(b.style, i, h)}</div>`, span, keep: false, kind: 'block', h: 0 }));
       continue;
     }
     if (b.type === 'heading') {
-      items.push({ html: headingHTML(b, ctx.nums.get(b.id)), span: twoCol && b.level === 'title', keep: true, kind: 'block', h: 0 });
+      items.push({ html: headingHTML(b, ctx.nums.get(b.id)), span, keep: true, kind: 'block', h: 0 });
       continue;
     }
-    items.push({ html: blockHTML(b, ctx), span: false, keep: false, kind: 'block', h: 0 });
+    items.push({ html: blockHTML(b, ctx), span, keep: false, kind: 'block', h: 0 });
   }
   return items;
 }
@@ -64,6 +66,19 @@ function shrinkToFit(wrap: HTMLElement): boolean {
   return changed;
 }
 
+/** 画像の読み込み（デコード）が終わるまで待つ */
+async function waitImages(root: HTMLElement) {
+  const imgs = Array.from(root.querySelectorAll('img'));
+  await Promise.all(imgs.map((img) => (img.complete ? Promise.resolve() : img.decode().catch(() => undefined))));
+}
+
+/** ページ番号を上に出すとき、左右どちらに置くか */
+function numberSide(s: DocSettings, num: number): 'left' | 'right' | null {
+  if (s.pageNumber === 'top-left') return 'left';
+  if (s.pageNumber === 'top-outer') return num % 2 === 0 ? 'left' : 'right'; // 見開きの外側（偶数は左ページ）
+  return null;
+}
+
 async function waitFonts() {
   try {
     await Promise.all(['KaTeX_Main', 'KaTeX_Math', 'KaTeX_AMS', 'KaTeX_Size1', 'KaTeX_Size2'].map((f) => document.fonts.load(`16px ${f}`)));
@@ -77,7 +92,7 @@ export async function paginate(doc: Doc, host: HTMLElement): Promise<{ html: str
   const ncol = s.columns;
   const contentW = paper.w - paper.m * 2;
   const colW = ncol === 2 ? (contentW - paper.gap) / 2 : contentW;
-  const hasHeader = !!(s.headerLeft.trim() || s.headerRight.trim());
+  const hasHeader = !!(s.headerLeft.trim() || s.headerRight.trim() || s.pageNumber === 'top-left' || s.pageNumber === 'top-outer');
   const cap = (paper.h - paper.m * 2 - (hasHeader ? HEADER_MM : 0)) * MM - 2;
 
   const items = buildItems(doc);
@@ -89,7 +104,7 @@ export async function paginate(doc: Doc, host: HTMLElement): Promise<{ html: str
   box.innerHTML = items.map((it) => `<div class="pi" style="width:${it.span ? contentW : colW}mm">${it.html}</div>`).join('');
   host.appendChild(box);
   void box.offsetHeight;
-  await waitFonts();
+  await Promise.all([waitFonts(), waitImages(box)]);
   const wrappers = box.querySelectorAll<HTMLElement>(':scope > .pi');
   items.forEach((it, i) => {
     if (it.kind !== 'block') return;
@@ -187,15 +202,20 @@ export async function paginate(doc: Doc, host: HTMLElement): Promise<{ html: str
   while (pages.length > 1 && pages[pages.length - 1].regions.every((g) => g.type === 'cols' ? g.cols.every((c) => c.length === 0) : g.items.length === 0)) pages.pop();
 
   // ---- HTML にする ----
-  const head = hasHeader ? `<div class="pg-head"><span>${escapeHtml(s.headerLeft)}</span><span>${escapeHtml(s.headerRight)}</span></div>` : '';
   const html = pages.map((pg, n) => {
+    const num = s.pageStart + n;
+    const side = numberSide(s, num);
+    const badge = `<span class="pg-num">${num}</span>`;
+    const head = hasHeader
+      ? `<div class="pg-head">${side === 'left' ? badge : ''}<span class="pg-head-l">${escapeHtml(s.headerLeft)}</span><span class="pg-head-r">${escapeHtml(s.headerRight)}</span>${side === 'right' ? badge : ''}</div>`
+      : '';
     const body = pg.regions.map((g) => {
       if (g.type === 'span') return `<div class="pg-span">${g.items.map((x) => `<div class="pi">${x.html}</div>`).join('')}</div>`;
       const cols = g.cols.map((col) => `<div class="pg-col">${col.map((x) => `<div class="pi">${x.html}</div>`).join('')}</div>`).join(ncol === 2 ? '<div class="pg-rule"></div>' : '');
       return `<div class="pg-cols n${ncol}" style="height:${Math.ceil(g.height)}px">${cols}</div>`;
     }).join('');
-    const foot = s.pageNumbers ? `<div class="pg-foot">${n + 1}</div>` : '';
-    return `<section class="page ${docClasses(s)}" style="--pw:${paper.w}mm;--ph:${paper.h}mm;padding:${paper.m}mm">${head}<div class="pg-body">${body}</div>${foot}</section>`;
+    const foot = (s.pageNumber === 'bottom' ? `<div class="pg-foot">${num}</div>` : '') + (s.footerRule ? '<div class="pg-footrule"></div>' : '');
+    return `<section class="page ${docClasses(s)}" style="--pw:${paper.w}mm;--ph:${paper.h}mm;--pm:${paper.m}mm;padding:${paper.m}mm">${head}<div class="pg-body">${body}</div>${foot}</section>`;
   }).join('');
   return { html, pages: pages.length };
 }
