@@ -8,6 +8,7 @@ import { confirmDialog, openMath, toast, useStore } from '../state';
 import { chooseImageFile, pictureFromFile, rotatePicture } from '../image';
 import { duplicateBlock, findBlock, insertAfter, locate, moveBlock, removeBlock, updateBlock } from '../ops';
 import { Sheet, Seg } from './ui';
+import { PagesView } from './Preview';
 import { useBottomBarStyle } from '../viewport';
 
 interface Props { initial: Doc; onBack: () => void; onPreview: (doc: Doc) => void }
@@ -180,7 +181,7 @@ export function Editor({ initial, onBack, onPreview }: Props) {
           />
         )}
         {sheet === 'settings' && (
-          <SettingsSheet settings={doc.settings} onClose={() => setSheet(null)} onChange={(s, key) => ed.apply((d) => ({ ...d, settings: { ...d.settings, ...s } }), key)} />
+          <SettingsSheet doc={doc} onClose={() => setSheet(null)} onChange={(s, key) => ed.apply((d) => ({ ...d, settings: { ...d.settings, ...s } }), key)} />
         )}
       </div>
     </Ctx.Provider>
@@ -461,9 +462,18 @@ function BlockMenu({ b, inBox, twoCol, onClose, apply, onEditMath, onDeleted, on
   );
 }
 
-function SettingsSheet({ settings: s, onChange, onClose }: { settings: DocSettings; onChange: (s: Partial<DocSettings>, coalesce?: string) => void; onClose: () => void }) {
+function SettingsSheet({ doc, onChange, onClose }: { doc: Doc; onChange: (s: Partial<DocSettings>, coalesce?: string) => void; onClose: () => void }) {
+  const s = doc.settings;
+  // 後ろに「印刷したときの見え方」を出し、設定を変えるとその場で組み直す。
+  // 上端のつまみで高さを変えられ、その高さは次に開いたときも使う
+  const behind = (
+    <>
+      <div class="behind-label">印刷したときの見え方（つまみを下げると広く見えます）</div>
+      <PagesView doc={doc} delay={250} />
+    </>
+  );
   return (
-    <Sheet title="用紙と文字の設定" onClose={onClose}>
+    <Sheet title="用紙と文字の設定" onClose={onClose} resizable="settings" defaultRatio={0.55} behind={behind}>
       <div class="field"><div class="lbl">用紙</div><Seg value={s.paper} options={[['A4', 'A4'], ['B5', 'B5']]} onChange={(v) => onChange({ paper: v as DocSettings['paper'] })} /></div>
       <div class="field"><div class="lbl">段組み（印刷・PDF）</div><Seg value={String(s.columns)} options={[['1', '1段'], ['2', '2段']]} onChange={(v) => onChange({ columns: v === '2' ? 2 : 1 })} /></div>
       <div class="field"><div class="lbl">書体</div><Seg value={s.font} options={[['mincho', '明朝（参考書風）'], ['gothic', 'ゴシック']]} onChange={(v) => onChange({ font: v as DocSettings['font'] })} /></div>
