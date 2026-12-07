@@ -21,7 +21,11 @@ interface TextLook { indent?: number; size?: TextSize }
 export const TEXT_SIZES: Record<TextSize, number> = { xs: 0.8, s: 0.9, m: 1, l: 1.15, xl: 1.3 };
 export const MAX_INDENT = 4;
 
-export interface ParaBlock extends Spannable, TextLook { id: string; type: 'para'; variant: ParaVariant; html: string }
+/** mark：補足の先頭の ▶ を出すか。決めていなければ、字下げしていないときだけ出す */
+export interface ParaBlock extends Spannable, TextLook { id: string; type: 'para'; variant: ParaVariant; html: string; mark?: boolean }
+export function noteMark(b: ParaBlock): boolean {
+  return b.variant === 'note' && (b.mark ?? !(b.indent ?? 0));
+}
 export interface MathBlock extends Spannable { id: string; type: 'math'; tex: string; tag: TagMode; tagText: string; align: 'center' | 'left' }
 export interface ListBlock extends Spannable, TextLook { id: string; type: 'list'; style: ListStyle; items: string[] }
 export interface TableBlock extends Spannable { id: string; type: 'table'; rows: string[][]; headerRow: boolean; headerCol: boolean }

@@ -3,7 +3,7 @@ import { createContext } from 'preact';
 import { memo } from 'preact/compat';
 import { useContext, useLayoutEffect, useRef } from 'preact/hooks';
 import type { Block, BoxBlock, Doc, HeadingBlock, ImageBlock, InnerBlock, ListBlock, MathBlock, ParaBlock, SpaceBlock, TableBlock } from '../model';
-import { makeBlock, MAX_INDENT } from '../model';
+import { makeBlock, MAX_INDENT, noteMark } from '../model';
 import { RichText } from './RichText';
 import { lookStyle, mathBlockHTML, safeImageSrc } from '../render';
 import { richIsEmpty, richToText } from '../rich';
@@ -126,7 +126,7 @@ function ParaView({ b }: { b: ParaBlock }) {
   return (
     <RichText
       k={b.id}
-      class={`d-p d-p-${b.variant}`}
+      class={`d-p d-p-${b.variant}${b.variant === 'note' && !noteMark(b) ? ' no-mark' : ''}`}
       style={lookStyle(b) as Record<string, string>}
       onTab={(shift) => shiftIndent(ctx, b.id, shift ? -1 : 1)}
       html={b.html}

@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { MAX_INDENT, TEXT_SIZES, BLOCK_LABELS, computeSectionNumbers, computeTags, makeBlock, type Block, type BoxBlock, type Doc, type HeadingBlock, type ImageBlock, type ListBlock, type MathBlock, type ParaBlock, type SpaceBlock, type TableBlock, type DocSettings } from '../model';
+import { MAX_INDENT, TEXT_SIZES, noteMark, BLOCK_LABELS, computeSectionNumbers, computeTags, makeBlock, type Block, type BoxBlock, type Doc, type HeadingBlock, type ImageBlock, type ListBlock, type MathBlock, type ParaBlock, type SpaceBlock, type TableBlock, type DocSettings } from '../model';
 import { useDocEditor } from '../useDoc';
 import { BlockView, Ctx, addInsideBox, shiftIndent, type EditorCtx } from './Blocks';
 import { activeEditable, focusKey, formatState, formatTick, getEditable, insertMathChip, insertTextAtCaret, primeKeyboard, toggleFormat, type FmtState } from '../editables';
@@ -321,7 +321,7 @@ function convertText(b: HeadingBlock | ParaBlock, v: TextStyle): Block {
     const level = v === 'section-nonum' ? 'section' : v;
     return { id: b.id, type: 'heading', level, numbered: v === 'section', html: b.html, span: b.span };
   }
-  return { id: b.id, type: 'para', variant: v, html: b.html, span: b.span, ...(b.type === 'para' ? { indent: b.indent, size: b.size } : {}) };
+  return { id: b.id, type: 'para', variant: v, html: b.html, span: b.span, ...(b.type === 'para' ? { indent: b.indent, size: b.size, mark: b.mark } : {}) };
 }
 
 interface MenuProps {
@@ -417,6 +417,13 @@ function BlockMenu({ b, inBox, twoCol, onClose, apply, onEditMath, onDeleted, on
               <button class="btn" disabled={(b.indent ?? 0) >= MAX_INDENT} onClick={() => up((x) => ({ ...(x as ParaBlock), indent: Math.min(MAX_INDENT, ((x as ParaBlock).indent ?? 0) + 1) }))}>＋</button>
             </div>
           </div>
+          {b.type === 'para' && b.variant === 'note' && (
+            <div class="field">
+              <div class="lbl">先頭の ▶</div>
+              <Seg value={noteMark(b) ? 'on' : 'off'} options={[['on', '付ける'], ['off', '付けない']]} onChange={(v) => up((x) => ({ ...(x as ParaBlock), mark: v === 'on' }))} />
+              <div class="hint">決めていないときは、字下げした補足（例など）には付きません。</div>
+            </div>
+          )}
           <div class="field">
             <div class="lbl">文字の大きさ</div>
             <Seg value={b.size ?? 'm'} options={(Object.keys(TEXT_SIZES) as (keyof typeof TEXT_SIZES)[]).map((k) => [k, ({ xs: '特小', s: '小', m: 'ふつう', l: '大', xl: '特大' } as const)[k]])} onChange={(v) => up((x) => ({ ...(x as ParaBlock), size: v as ParaBlock['size'] }))} />
