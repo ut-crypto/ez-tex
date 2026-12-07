@@ -140,7 +140,7 @@ export function Editor({ initial, onBack, onPreview }: Props) {
         </main>
 
         {active ? (
-          <FormatBar inset={inset} onMath={insertInlineMath} />
+          <FormatBar inset={inset} onMath={insertInlineMath} onAdd={() => ctx.openAdd({})} />
         ) : (
           <div class="bottombar" style={{ bottom: `${inset}px` }}>
             <button class="btn big" onClick={() => { setAddTarget({}); setSheet('add'); }}>＋ 追加</button>
@@ -190,7 +190,7 @@ function useFormatState(): FmtState {
   return st;
 }
 
-function FormatBar({ inset, onMath }: { inset: number; onMath: () => void }) {
+function FormatBar({ inset, onMath, onAdd }: { inset: number; onMath: () => void; onAdd: () => void }) {
   const [sym, setSym] = useState(false);
   const st = useFormatState();
   const keep = (e: Event) => e.preventDefault();
@@ -208,7 +208,7 @@ function FormatBar({ inset, onMath }: { inset: number; onMath: () => void }) {
         <button class={`fmt ${st.underline ? 'on' : ''}`} aria-label="下線" aria-pressed={st.underline} onPointerDown={keep} onClick={() => toggleFormat('underline', key())}><u>U</u></button>
         <button class={`fmt ${st.wavy ? 'on' : ''}`} aria-label="波線" aria-pressed={st.wavy} onPointerDown={keep} onClick={() => toggleFormat('wavy', key())}><span class="wavy">波</span></button>
         <button class={`fmt ${sym ? 'on' : ''}`} aria-label="記号" onPointerDown={keep} onClick={() => setSym(!sym)}>①※</button>
-        <button class="fmt done" onPointerDown={keep} onClick={() => { (document.activeElement as HTMLElement | null)?.blur(); activeEditable.set(null); }}>完了</button>
+        <button class="fmt add" onPointerDown={keep} onClick={onAdd}>＋ 追加</button>
       </div>
     </div>
   );
