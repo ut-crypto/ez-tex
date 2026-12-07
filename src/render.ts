@@ -1,5 +1,5 @@
 // 文書を印刷・プレビュー用の HTML にする（編集画面と同じクラス名を使う）
-import { computeSectionNumbers, computeTags, listMarker, type Block, type Doc, type InnerBlock } from './model';
+import { computeSectionNumbers, computeTags, listMarker, MAX_INDENT, TEXT_SIZES, type Block, type Doc, type InnerBlock, type TextSize } from './model';
 import { escapeHtml, renderMath } from './math';
 import { renderRich } from './rich';
 
@@ -7,6 +7,20 @@ export interface RenderCtx { tags: Map<string, string>; nums: Map<string, number
 
 export function makeCtx(doc: Doc): RenderCtx {
   return { tags: computeTags(doc.blocks), nums: computeSectionNumbers(doc.blocks) };
+}
+
+/** 字下げ・文字の大きさの指定（文章と箇条書き）。何も指定していなければ空 */
+export function lookStyle(b: { indent?: number; size?: TextSize }): { marginLeft?: string; fontSize?: string } {
+  const st: { marginLeft?: string; fontSize?: string } = {};
+  const n = Math.max(0, Math.min(MAX_INDENT, Math.round(b.indent ?? 0)));
+  if (n) st.marginLeft = `${n}em`;
+  if (b.size && b.size !== 'm' && TEXT_SIZES[b.size]) st.fontSize = `${TEXT_SIZES[b.size]}em`;
+  return st;
+}
+export function lookAttr(b: { indent?: number; size?: TextSize }): string {
+  const st = lookStyle(b);
+  const css = [st.marginLeft ? `margin-left:${st.marginLeft}` : '', st.fontSize ? `font-size:${st.fontSize}` : ''].filter(Boolean).join(';');
+  return css ? ` style="${css}"` : '';
 }
 
 export function mathBlockHTML(tex: string, tag: string | undefined, align: 'center' | 'left'): string {
@@ -30,9 +44,9 @@ export function headingHTML(b: Extract<Block, { type: 'heading' }>, num: number 
 export function blockHTML(b: Block, ctx: RenderCtx): string {
   switch (b.type) {
     case 'heading': return headingHTML(b, ctx.nums.get(b.id));
-    case 'para': return `<p class="d-p d-p-${b.variant}">${renderRich(b.html) || '&#8203;'}</p>`;
+    case 'para': return `<p class="d-p d-p-${b.variant}"${lookAttr(b)}>${renderRich(b.html) || '&#8203;'}</p>`;
     case 'math': return mathBlockHTML(b.tex, ctx.tags.get(b.id), b.align);
-    case 'list': return `<div class="d-list">${b.items.map((h, i) => listItemHTML(b.style, i, h)).join('')}</div>`;
+    case 'list': return `<div class="d-list"${lookAttr(b)}>${b.items.map((h, i) => listItemHTML(b.style, i, h)).join('')}</div>`;
     case 'table': return tableHTML(b);
     case 'box': return boxHTML(b, ctx);
     case 'space': return spaceHTML(b);

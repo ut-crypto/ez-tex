@@ -3,9 +3,9 @@ import { createContext } from 'preact';
 import { memo } from 'preact/compat';
 import { useContext, useLayoutEffect, useRef } from 'preact/hooks';
 import type { Block, BoxBlock, Doc, HeadingBlock, ImageBlock, InnerBlock, ListBlock, MathBlock, ParaBlock, SpaceBlock, TableBlock } from '../model';
-import { makeBlock } from '../model';
+import { makeBlock, MAX_INDENT } from '../model';
 import { RichText } from './RichText';
-import { mathBlockHTML, safeImageSrc } from '../render';
+import { lookStyle, mathBlockHTML, safeImageSrc } from '../render';
 import { richIsEmpty, richToText } from '../rich';
 import { focusKey } from '../editables';
 import { openMath } from '../state';
@@ -22,6 +22,15 @@ export const Ctx = createContext<EditorCtx>(null as unknown as EditorCtx);
 
 /** twoCol: 文書が2段組みか（全幅のしるしを出すため。枠の中のブロックには渡さない） */
 interface BlockProps { block: Block; selected: string | null; tag?: string; num?: number; tags: Map<string, string>; twoCol?: boolean }
+
+/** 字下げを1段ずつ変える（文章・箇条書き） */
+export function shiftIndent(ctx: EditorCtx, id: string, delta: number) {
+  ctx.apply((d) => updateBlock(d, id, (x) => {
+    if (x.type !== 'para' && x.type !== 'list') return x;
+    const n = Math.max(0, Math.min(MAX_INDENT, (x.indent ?? 0) + delta));
+    return n === (x.indent ?? 0) ? x : { ...x, indent: n };
+  }));
+}
 
 function setHtml<T extends Block>(ctx: EditorCtx, id: string, patch: (b: T) => T, key: string) {
   ctx.apply((d) => updateBlock(d, id, (b) => patch(b as T)), key);
@@ -118,6 +127,8 @@ function ParaView({ b }: { b: ParaBlock }) {
     <RichText
       k={b.id}
       class={`d-p d-p-${b.variant}`}
+      style={lookStyle(b) as Record<string, string>}
+      onTab={(shift) => shiftIndent(ctx, b.id, shift ? -1 : 1)}
       html={b.html}
       placeholder={b.variant === 'note' ? '補足（小さめの文字）' : '文章を入力。「∑ 数式」で文中に数式を入れられます'}
       onFocus={() => ctx.select(b.id)}
@@ -219,7 +230,7 @@ function ListView({ b }: { b: ListBlock }) {
   const ctx = useContext(Ctx);
   const setItems = (fn: (items: string[]) => string[], key?: string) => ctx.apply((d) => updateBlock(d, b.id, (x) => ({ ...(x as ListBlock), items: fn((x as ListBlock).items) })), key);
   return (
-    <div class="d-list">
+    <div class="d-list" style={lookStyle(b)}>
       {b.items.map((h, i) => (
         <div class={`d-li d-li-${b.style}`} key={i}>
           <span class="d-mk">{markerFor(b, i)}</span>
@@ -228,6 +239,7 @@ function ListView({ b }: { b: ListBlock }) {
             class="d-lt"
             html={h}
             placeholder="項目"
+            onTab={(shift) => shiftIndent(ctx, b.id, shift ? -1 : 1)}
             onFocus={() => ctx.select(b.id)}
             onChange={(html) => setItems((it) => it.map((v, j) => (j === i ? html : v)), `text:${b.id}:${i}`)}
             onEnter={(before, after) => {

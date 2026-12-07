@@ -15,6 +15,9 @@ interface Props {
   /** 先頭で Backspace が押されたとき：この欄の中身 */
   onBackspaceAtStart?: (html: string) => void;
   onFocus?: () => void;
+  /** Tab（字下げ）／Shift+Tab（戻す）。指定がなければ Tab は通常どおり */
+  onTab?: (shift: boolean) => void;
+  style?: Record<string, string>;
 }
 
 export function RichText(p: Props) {
@@ -71,6 +74,11 @@ export function RichText(p: Props) {
       document.execCommand('insertLineBreak') || document.execCommand('insertHTML', false, '<br>');
       return;
     }
+    if (e.key === 'Tab' && props.current.onTab) {
+      e.preventDefault();
+      props.current.onTab(e.shiftKey);
+      return;
+    }
     if (e.key === 'Backspace' && props.current.onBackspaceAtStart && caretAtStart(el)) {
       e.preventDefault();
       props.current.onBackspaceAtStart(sanitize(el.innerHTML));
@@ -101,6 +109,7 @@ export function RichText(p: Props) {
     <div
       ref={ref}
       class={`rt ${p.class ?? ''}${empty ? ' empty' : ''}`}
+      style={p.style}
       contentEditable
       role="textbox"
       aria-multiline={!p.singleLine}
