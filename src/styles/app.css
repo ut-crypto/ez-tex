@@ -157,6 +157,7 @@ button:disabled { opacity: .38; cursor: default; }
 .fmt.add { margin-left: auto; padding: 0 14px; background: var(--ink); border-color: var(--ink); color: #fff; font-weight: 700; font-size: 15px; }
 .fmt .wavy { text-decoration: underline wavy; text-underline-offset: 3px; }
 .symrow { display: flex; gap: 4px; padding: 6px 8px 0; overflow-x: auto; scrollbar-width: none; }
+.sym-box { display: inline-grid; place-items: center; min-width: 1.15em; height: 1.15em; padding: 0 .1em; border: 1.5px solid currentColor; font-size: .82em; line-height: 1; }
 .sym { flex: none; min-width: 40px; height: 38px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-size: 17px; }
 
 /* ---- 下から出るシート ---- */
