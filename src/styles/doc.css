@@ -84,6 +84,7 @@ h1.d-title, h2.d-sec, h3.d-sub { font-weight: 700; }
 .d-p-center { text-align: center; }
 .d-p-note { font-size: .86em; color: #333; line-height: 1.65; }
 .d-p-note::before { content: "▶ "; font-size: .85em; }
+.d-p-note.no-mark::before { content: none; }
 
 .doc u { text-decoration-thickness: 1px; text-underline-offset: .18em; }
 .doc .wavy { text-decoration: underline wavy; text-decoration-thickness: 1px; text-underline-offset: .22em; }
