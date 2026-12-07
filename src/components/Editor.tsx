@@ -196,7 +196,9 @@ export function Editor({ initial, onBack, onPreview }: Props) {
   );
 }
 
-const SYMBOLS = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩', '▷', '▶', '※', '■', '□', '◆', '●', '○', '△', '→', '⇔', '∴', '∵', '【', '】', '〈', '〉', '「', '」', '…'];
+const SYMBOLS = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩', '▷', '▶', '■', '□', '◆', '●', '○', '△', '∴', '∵', '…'];
+/** □数字（四角で囲んだ数字）。文字としては無いので、文中の数式（\boxed）として入れる */
+const BOXED = Array.from({ length: 10 }, (_, i) => String(i + 1));
 
 /** カーソル位置で効いている書式（ボタンの表示用）。カーソルが動くたびに更新する */
 function useFormatState(): FmtState {
@@ -227,7 +229,9 @@ function FormatBar({ barStyle, onMath, onAdd }: { barStyle: CSSProperties; onMat
     <div class="formatbar" style={barStyle} onPointerDown={keep}>
       {sym && (
         <div class="symrow">
-          {SYMBOLS.map((s) => <button class="sym" onPointerDown={keep} onClick={() => insertTextAtCaret(s)}>{s}</button>)}
+          {SYMBOLS.slice(0, 10).map((s) => <button class="sym" onPointerDown={keep} onClick={() => insertTextAtCaret(s)}>{s}</button>)}
+          {BOXED.map((n) => <button class="sym" aria-label={`四角で囲んだ${n}`} onPointerDown={keep} onClick={() => insertMathChip(key(), `\\boxed{${n}}`)}><span class="sym-box">{n}</span></button>)}
+          {SYMBOLS.slice(10).map((s) => <button class="sym" onPointerDown={keep} onClick={() => insertTextAtCaret(s)}>{s}</button>)}
         </div>
       )}
       <div class="fmtrow">
