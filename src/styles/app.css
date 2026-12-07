@@ -120,7 +120,10 @@ button:disabled { opacity: .38; cursor: default; }
 .d-sec .rt, .d-sub .rt, .d-title .rt { min-height: 1.4em; }
 .d-table td .rt, .d-table th .rt { min-width: 3em; min-height: 1.5em; }
 .page-edit .d-table-wrap { overflow-x: auto; }
-.page-edit .d-math-body { overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
+/* 編集画面の数式：ふだんはスクロールにしない（KaTeX の 2px ほどのはみ出しでスクロールバーが出るのを防ぐ）。
+   入りきらない数式は縮めて収め、それでも入らないほど長いときだけ横にスクロールできるようにする */
+.page-edit .d-math-body { padding: 4px 0; }
+.page-edit .d-math-body.scroll { overflow-x: auto; overflow-y: hidden; }
 .math-tap { cursor: pointer; border-radius: 6px; min-height: 2.2em; }
 .math-tap:active { background: rgba(200, 55, 29, .06); }
 .brk { margin: .6em 0; border-top: 2px dashed #b9b4aa; text-align: center; font: 600 12px/1 var(--ui-font); color: var(--muted); }
