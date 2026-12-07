@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { BLOCK_LABELS, computeSectionNumbers, computeTags, makeBlock, type Block, type BoxBlock, type Doc, type HeadingBlock, type ListBlock, type MathBlock, type ParaBlock, type SpaceBlock, type TableBlock, type DocSettings } from '../model';
 import { useDocEditor } from '../useDoc';
@@ -6,7 +7,7 @@ import { activeEditable, focusKey, formatState, formatTick, getEditable, insertM
 import { confirmDialog, openMath, useStore } from '../state';
 import { duplicateBlock, findBlock, insertAfter, locate, moveBlock, removeBlock, updateBlock } from '../ops';
 import { Sheet, Seg } from './ui';
-import { useKeyboardInset } from '../viewport';
+import { useBottomBarStyle } from '../viewport';
 
 interface Props { initial: Doc; onBack: () => void; onPreview: (doc: Doc) => void }
 
@@ -26,7 +27,7 @@ export function Editor({ initial, onBack, onPreview }: Props) {
   const [sheet, setSheet] = useState<null | 'add' | 'menu' | 'settings'>(null);
   const [addTarget, setAddTarget] = useState<{ after?: string; box?: string }>({});
   const active = useStore(activeEditable);
-  const inset = useKeyboardInset();
+  const barStyle = useBottomBarStyle();
 
   const ctx = useMemo<EditorCtx>(() => ({
     apply: ed.apply,
@@ -140,9 +141,9 @@ export function Editor({ initial, onBack, onPreview }: Props) {
         </main>
 
         {active ? (
-          <FormatBar inset={inset} onMath={insertInlineMath} onAdd={() => ctx.openAdd({})} />
+          <FormatBar barStyle={barStyle} onMath={insertInlineMath} onAdd={() => ctx.openAdd({})} />
         ) : (
-          <div class="bottombar" style={{ bottom: `${inset}px` }}>
+          <div class="bottombar" style={barStyle}>
             <button class="btn big" onClick={() => { setAddTarget({}); setSheet('add'); }}>＋ 追加</button>
             <button class="btn big accent" onClick={() => { setAddTarget({}); add('math'); }}>∑ 数式</button>
           </div>
@@ -190,13 +191,13 @@ function useFormatState(): FmtState {
   return st;
 }
 
-function FormatBar({ inset, onMath, onAdd }: { inset: number; onMath: () => void; onAdd: () => void }) {
+function FormatBar({ barStyle, onMath, onAdd }: { barStyle: CSSProperties; onMath: () => void; onAdd: () => void }) {
   const [sym, setSym] = useState(false);
   const st = useFormatState();
   const keep = (e: Event) => e.preventDefault();
   const key = () => activeEditable.get() ?? '';
   return (
-    <div class="formatbar" style={{ bottom: `${inset}px` }} onPointerDown={keep}>
+    <div class="formatbar" style={barStyle} onPointerDown={keep}>
       {sym && (
         <div class="symrow">
           {SYMBOLS.map((s) => <button class="sym" onPointerDown={keep} onClick={() => insertTextAtCaret(s)}>{s}</button>)}
