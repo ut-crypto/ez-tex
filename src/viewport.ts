@@ -20,3 +20,8 @@ export function useKeyboardInset(): number {
   }, []);
   return inset;
 }
+
+/** マウスとキーボードで使う PC か（タッチ操作が中心の端末なら false） */
+export function isDesktop(): boolean {
+  return matchMedia('(hover: hover) and (pointer: fine)').matches;
+}

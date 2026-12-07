@@ -227,6 +227,21 @@ body.math-open .toast { bottom: auto; top: calc(env(safe-area-inset-top) + 10px)
 .icon-btn.small { min-width: 40px; height: 36px; font-size: 20px; }
 .msheet-panel.row { display: flex; align-items: center; gap: 8px; }
 .msheet-panel.row .lbl { margin: 0; white-space: nowrap; }
+/* PC 用の記号パレット */
+.chip.accent { border-color: var(--accent); color: var(--accent); }
+.chip.accent.on { background: var(--accent); color: #fff; }
+.pal-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.pal-tabs button { min-height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: #ecebe7; font-size: 13px; font-weight: 700; color: var(--muted); }
+.pal-tabs button.on { background: var(--ink); color: #fff; }
+.pal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; max-height: 236px; overflow-y: auto; }
+.pal-key { position: relative; display: grid; place-items: center; min-height: 48px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 17px; }
+.pal-key:hover { border-color: var(--ink); background: #faf9f6; }
+.pal-key .katex { font-size: 1em; }
+.pal-text { font-size: 14px; font-weight: 700; }
+.pal-sc { position: absolute; top: 2px; right: 4px; max-width: calc(100% - 8px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 10px/1 ui-monospace, Menlo, monospace; color: #9a958b; }
+.pc-hint { font-size: 13px; color: var(--muted); line-height: 1.9; }
+.pc-hint kbd, .pal-sc { font-family: ui-monospace, Menlo, monospace; }
+.pc-hint kbd { padding: 1px 5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; background: #fff; font-size: 12px; color: var(--ink); }
 .preset-h { margin: 4px 0; font-size: 12px; font-weight: 700; color: var(--muted); }
 .preset-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; }
 .preset { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; max-width: 300px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 15px; }
@@ -272,7 +287,6 @@ body {
 .lib-foot { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
 .lib-foot h2 { margin: 0 0 6px; font-size: 16px; color: var(--ink); }
 .lib-foot .lib-actions { margin: 10px 0; }
-.install-hint { margin-top: 18px; }
 
 /* ---- 印刷プレビュー ---- */
 .preview-tools { padding: 8px 12px 4px; width: min(760px, 100%); margin: 0 auto; }

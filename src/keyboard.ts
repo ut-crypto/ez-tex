@@ -95,3 +95,112 @@ export function rowWidth(row: readonly Key[]): number {
 export function layoutWidths(): Record<string, number[]> {
   return Object.fromEntries(CUSTOM.map((l) => [String(l.id), ('rows' in l ? l.rows : []).map((r) => rowWidth(r as Key[]))]));
 }
+
+// ---- PC 用の「記号パレット」 ----
+// PC では画面キーボードを出さず、物理キーボードで打てないもの（分数・ルート・積分・≦・ギリシャ文字など）
+// だけをボタンで並べる。key は、そのまま PC のキーボードでも打てる書き方（MathLive の入力ショートカット）。
+export interface PaletteItem { tex?: string; cmd?: string; label?: string; name: string; key?: string }
+export interface PaletteGroup { id: string; label: string; items: PaletteItem[] }
+
+export const PALETTE: PaletteGroup[] = [
+  {
+    id: 'struct', label: '分数・ルートなど', items: [
+      { tex: '\\frac{#@}{#?}', name: '分数', key: '/' },
+      { tex: '#@^{#?}', name: '累乗', key: '^' },
+      { tex: '#@^{2}', name: '2乗' },
+      { tex: '#@_{#?}', name: '添字', key: '_' },
+      { tex: '\\sqrt{#0}', name: 'ルート', key: 'sqrt' },
+      { tex: '\\sqrt[#?]{#0}', name: 'n乗根' },
+      { tex: '\\left|#0\\right|', name: '絶対値' },
+      { tex: '\\left(#0\\right)', name: '大きい( )' },
+      { tex: '\\left\\{#0\\right\\}', name: '{ }' },
+      { tex: '\\left[#0\\right]', name: '[ ]' },
+      { tex: '\\overrightarrow{#0}', name: 'ベクトル' },
+      { tex: '\\overline{#0}', name: '上線・補集合' },
+      { tex: '{}_{#?}\\mathrm{C}_{#?}', name: '組合せ' },
+      { tex: '{}_{#?}\\mathrm{P}_{#?}', name: '順列' },
+      { tex: '\\dot{#0}', name: '循環小数' },
+      { tex: '\\quad', label: '空白', name: '空白' },
+    ],
+  },
+  {
+    id: 'calc', label: '関数・微積', items: [
+      { tex: '\\sin', name: 'sin', key: 'sin' },
+      { tex: '\\cos', name: 'cos', key: 'cos' },
+      { tex: '\\tan', name: 'tan', key: 'tan' },
+      { tex: '\\log', name: 'log' },
+      { tex: '\\log_{#?}#0', name: '底つき log', key: 'log' },
+      { tex: 'e^{#?}', name: '指数' },
+      { tex: '\\lim_{#?\\to #?}', name: '極限', key: 'lim' },
+      { tex: '\\lim_{x\\to\\infty}', name: 'x→∞' },
+      { tex: '\\sum_{#?}^{#?}', name: '和', key: 'sum' },
+      { tex: '\\int_{#?}^{#?}', name: '定積分', key: 'int' },
+      { tex: '\\int', name: '不定積分' },
+      { tex: '\\,dx', name: 'dx', key: 'dx' },
+      { tex: '\\,d\\theta', name: 'dθ' },
+      { tex: '\\left[#0\\right]_{#?}^{#?}', name: '代入' },
+      { tex: '\\dfrac{d}{dx}', name: '微分' },
+      { tex: '\\dfrac{dy}{dx}', name: 'dy/dx' },
+      { tex: '\\infty', name: '無限大', key: 'infty' },
+    ],
+  },
+  {
+    id: 'sym', label: '記号', items: [
+      { tex: '\\leqq', name: '以下' },
+      { tex: '\\geqq', name: '以上' },
+      { tex: '\\neq', name: '等しくない', key: '!=' },
+      { tex: '\\fallingdotseq', name: 'ほぼ等しい' },
+      { tex: '\\equiv', name: '合同' },
+      { tex: '\\pm', name: 'プラスマイナス', key: '+-' },
+      { tex: '\\times', name: 'かける', key: 'xx' },
+      { tex: '\\div', name: 'わる' },
+      { tex: '\\cdot', name: '内積・積' },
+      { tex: '\\propto', name: '比例' },
+      { tex: '^{\\circ}', name: '度' },
+      { tex: '\\cdots', name: '…' },
+      { tex: '\\to', name: '矢印', key: '->' },
+      { tex: '\\Rightarrow', name: 'ならば', key: '=>' },
+      { tex: '\\Leftrightarrow', name: '同値', key: '<=>' },
+      { tex: '\\therefore', name: 'ゆえに' },
+      { tex: '\\because', name: 'なぜなら' },
+      { tex: '\\in', name: '属する', key: 'in' },
+      { tex: '\\notin', name: '属さない' },
+      { tex: '\\subset', name: '部分集合' },
+      { tex: '\\cap', name: '共通部分' },
+      { tex: '\\cup', name: '和集合' },
+      { tex: '\\emptyset', name: '空集合' },
+      { tex: '\\angle', name: '角' },
+      { tex: '\\triangle', name: '三角形' },
+      { tex: '\\perp', name: '垂直' },
+      { tex: '/\\!/', name: '平行' },
+      { tex: '\\backsim', name: '相似' },
+      { tex: '\\forall', name: 'すべての' },
+      { tex: '\\exists', name: '存在する' },
+    ],
+  },
+  {
+    id: 'greek', label: 'ギリシャ文字', items: [
+      ['alpha', 'α'], ['beta', 'β'], ['gamma', 'γ'], ['delta', 'δ'], ['varepsilon', 'ε'], ['theta', 'θ'], ['lambda', 'λ'], ['mu', 'μ'],
+      ['pi', 'π'], ['rho', 'ρ'], ['sigma', 'σ'], ['tau', 'τ'], ['varphi', 'φ'], ['omega', 'ω'],
+      ['Gamma', 'Γ'], ['Delta', 'Δ'], ['Theta', 'Θ'], ['Lambda', 'Λ'], ['Sigma', 'Σ'], ['Phi', 'Φ'], ['Omega', 'Ω'],
+    ].map(([n, c]) => ({ tex: `\\${n}`, name: c, key: n })),
+  },
+  {
+    id: 'matrix', label: '場合分け・行列', items: [
+      { tex: '\\begin{cases}#?\\\\#?\\end{cases}', name: '場合分け・連立' },
+      { tex: '\\begin{aligned}#?&=#?\\\\&=#?\\end{aligned}', name: '式変形（＝をそろえる）' },
+      { tex: '\\begin{pmatrix}#?&#?\\\\#?&#?\\end{pmatrix}', name: '行列' },
+      { tex: '\\begin{pmatrix}#?\\\\#?\\end{pmatrix}', name: '成分' },
+      { tex: '\\begin{vmatrix}#?&#?\\\\#?&#?\\end{vmatrix}', name: '行列式' },
+      { cmd: 'addRowAfter', label: '行＋', name: '行を追加' },
+      { cmd: 'addColumnAfter', label: '列＋', name: '列を追加' },
+      { cmd: 'removeRow', label: '行－', name: '行を削除' },
+      { cmd: 'removeColumn', label: '列－', name: '列を削除' },
+    ],
+  },
+];
+
+/** パレットのボタンに描く数式（入力欄の印 #@ #? #0 を □ にする） */
+export function paletteLabelTex(tex: string): string {
+  return tex.replace(/#[@?0]/g, '\\square');
+}
