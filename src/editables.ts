@@ -141,38 +141,178 @@ export function updateMathChip(el: HTMLElement, chip: HTMLElement, tex: string) 
   el.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-/** 選択範囲を波線で囲む／外す */
-export function toggleWavy(key: string) {
+// ---- 太字・下線・波線 ----
+// 3つとも同じ仕組みで動かす：
+//  ・何も選ばずに押す → これから入力する文字に効く（もう一度押すと解除）
+//  ・文字を選んで押す → 選んだ部分に付ける／外す
+export type Fmt = 'bold' | 'underline' | 'wavy';
+export type FmtState = Record<Fmt, boolean>;
+const ZW = '\u200B';
+
+function isFmt(n: Node, f: Fmt): n is HTMLElement {
+  if (n.nodeType !== Node.ELEMENT_NODE) return false;
+  const e = n as HTMLElement;
+  if (f === 'bold') return e.tagName === 'B' || e.tagName === 'STRONG';
+  if (f === 'underline') return e.tagName === 'U';
+  return e.tagName === 'SPAN' && e.classList.contains('wavy');
+}
+
+function makeFmt(f: Fmt): HTMLElement {
+  if (f === 'bold') return document.createElement('b');
+  if (f === 'underline') return document.createElement('u');
+  const s = document.createElement('span');
+  s.className = 'wavy';
+  return s;
+}
+
+function fmtAncestor(node: Node | null, root: HTMLElement, f: Fmt): HTMLElement | null {
+  for (let n = node; n && n !== root; n = n.parentNode) if (isFmt(n, f)) return n;
+  return null;
+}
+
+const isChip = (n: Node) => n.nodeType === Node.ELEMENT_NODE && (n as HTMLElement).classList.contains('m');
+
+/** カーソル位置にある（＝これから文字が入る）ノード */
+function caretNode(r: Range): Node {
+  const c = r.startContainer;
+  if (c.nodeType === Node.TEXT_NODE) return c;
+  let n: Node | undefined = c.childNodes[r.startOffset - 1];
+  if (n) {
+    while (n.lastChild && !isChip(n)) n = n.lastChild;
+    return n;
+  }
+  return c.childNodes[r.startOffset] ?? c;
+}
+
+/** 選択範囲に含まれる、中身のある文字ノード（文中数式の中は除く） */
+function textNodesIn(r: Range): Text[] {
+  const ca = r.commonAncestorContainer;
+  if (ca.nodeType === Node.TEXT_NODE) return (ca as Text).data.replace(/\u200B/g, '') ? [ca as Text] : [];
+  const out: Text[] = [];
+  const w = document.createTreeWalker(ca, NodeFilter.SHOW_TEXT);
+  for (let t = w.nextNode() as Text | null; t; t = w.nextNode() as Text | null) {
+    if (!r.intersectsNode(t) || !t.data.replace(/\u200B/g, '').trim()) continue;
+    if (t.parentElement?.closest('.m')) continue;
+    out.push(t);
+  }
+  return out;
+}
+
+function allFormatted(r: Range, root: HTMLElement, f: Fmt): boolean {
+  const ts = textNodesIn(r);
+  return ts.length > 0 && ts.every((t) => fmtAncestor(t, root, f));
+}
+
+/** いまのカーソル（選択範囲）で、太字・下線・波線が効いているか */
+export function formatState(key: string | null): FmtState {
+  const off: FmtState = { bold: false, underline: false, wavy: false };
+  const el = key ? registry.get(key) : null;
+  const sel = document.getSelection();
+  if (!el || !sel || sel.rangeCount === 0) return off;
+  const r = sel.getRangeAt(0);
+  if (!el.contains(r.commonAncestorContainer)) return off;
+  if (r.collapsed) {
+    const n = caretNode(r);
+    return { bold: !!fmtAncestor(n, el, 'bold'), underline: !!fmtAncestor(n, el, 'underline'), wavy: !!fmtAncestor(n, el, 'wavy') };
+  }
+  return { bold: allFormatted(r, el, 'bold'), underline: allFormatted(r, el, 'underline'), wavy: allFormatted(r, el, 'wavy') };
+}
+
+function hasContent(n: Node): boolean {
+  if ((n.textContent ?? '').replace(/\u200B/g, '') !== '') return true;
+  return n.nodeType !== Node.TEXT_NODE && !!(n as Element | DocumentFragment).querySelector?.('.m, br');
+}
+
+/**
+ * 書式の要素 F を、カーソル位置（r は F の中の一点）で前・中・後ろに分ける。
+ * 中は F の外になる。中に置いた見えない文字（ZW）のノードを返す（そこにカーソルを置く）。
+ */
+function splitOut(F: HTMLElement, r: Range): Text {
+  const after = document.createRange();
+  after.setStart(r.startContainer, r.startOffset);
+  after.setEnd(F, F.childNodes.length);
+  const fa = after.extractContents();
+  const before = document.createRange();
+  before.setStart(F, 0);
+  before.setEnd(r.startContainer, r.startOffset);
+  const fb = before.extractContents();
+  // F に残るのは、カーソルを囲んでいた別の書式の「殻」だけ。その一番内側に ZW を置く
+  let n: Node | null = F.lastChild;
+  while (n && n.nodeType === Node.ELEMENT_NODE && !isChip(n) && n.lastChild) n = n.lastChild;
+  let anchor: Text;
+  if (n && n.nodeType === Node.TEXT_NODE) {
+    anchor = n as Text;
+    if (!anchor.data) anchor.data = ZW;
+  } else {
+    anchor = document.createTextNode(ZW);
+    (n && n.nodeType === Node.ELEMENT_NODE && !isChip(n) ? n : F).appendChild(anchor);
+  }
+  const parts: Node[] = [];
+  if (hasContent(fb)) { const b = F.cloneNode(false); b.appendChild(fb); parts.push(b); }
+  parts.push(...Array.from(F.childNodes));
+  if (hasContent(fa)) { const a = F.cloneNode(false); a.appendChild(fa); parts.push(a); }
+  F.replaceWith(...parts);
+  return anchor;
+}
+
+function setSel(fn: (r: Range) => void) {
+  const sel = document.getSelection();
+  if (!sel) return;
+  const r = document.createRange();
+  fn(r);
+  sel.removeAllRanges();
+  sel.addRange(r);
+}
+
+/** 太字・下線・波線を付ける／外す */
+export function toggleFormat(f: Fmt, key: string) {
   const el = registry.get(key);
   const sel = document.getSelection();
   if (!el || !sel || sel.rangeCount === 0) return;
   const r = sel.getRangeAt(0);
   if (!el.contains(r.commonAncestorContainer)) return;
-  const node = r.commonAncestorContainer;
-  const host = (node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement)?.closest('span.wavy');
-  if (host && el.contains(host)) {
-    host.replaceWith(...Array.from(host.childNodes));
+
+  if (r.collapsed) {
+    const F = fmtAncestor(caretNode(r), el, f);
+    if (F) {
+      // 解除：書式の外に出て、続きを普通の文字で書けるようにする
+      const anchor = splitOut(F, r);
+      setSel((nr) => { nr.setStart(anchor, anchor.length); nr.collapse(true); });
+    } else {
+      // 開始：見えない文字を入れた書式の要素を置き、その中で書けるようにする
+      const w = makeFmt(f);
+      const t = document.createTextNode(ZW);
+      w.appendChild(t);
+      r.insertNode(w);
+      setSel((nr) => { nr.setStart(t, 1); nr.collapse(true); });
+    }
   } else {
-    if (r.collapsed) return;
-    const span = document.createElement('span');
-    span.className = 'wavy';
-    span.appendChild(r.extractContents());
-    r.insertNode(span);
-    sel.removeAllRanges();
-    const nr = document.createRange();
-    nr.selectNodeContents(span);
-    sel.addRange(nr);
+    const remove = allFormatted(r, el, f);
+    const frag = r.extractContents();
+    // 選んだ部分の中にある同じ書式は、いったん外す（二重にしない）
+    frag.querySelectorAll<HTMLElement>('*').forEach((e) => { if (isFmt(e, f)) e.replaceWith(...Array.from(e.childNodes)); });
+    let node: Node;
+    if (remove) node = frag;
+    else { const w = makeFmt(f); w.appendChild(frag); node = w; }
+    const first = node === frag ? frag.firstChild : node;
+    const last = node === frag ? frag.lastChild : node;
+    const F = remove ? fmtAncestor(caretNode(r), el, f) : null;
+    if (F) {
+      // 書式の中の一部を外す：その書式を前後に分けて、間に戻す
+      const anchor = splitOut(F, r);
+      anchor.parentNode!.insertBefore(node, anchor);
+    } else {
+      r.insertNode(node);
+    }
+    if (first && last) setSel((nr) => { nr.setStartBefore(first); nr.setEndAfter(last); });
   }
   el.dispatchEvent(new Event('input', { bubbles: true }));
+  formatTick.set(formatTick.get() + 1);
 }
 
-/** 太字・下線（ブラウザ標準の機能を使う） */
-export function toggleFormat(cmd: 'bold' | 'underline', key: string) {
-  const el = registry.get(key);
-  if (!el) return;
-  document.execCommand(cmd);
-  el.dispatchEvent(new Event('input', { bubbles: true }));
-}
+/** 書式ボタンの表示を更新するための合図 */
+export const formatTick = createStore(0);
+
 
 export function insertTextAtCaret(text: string) {
   document.execCommand('insertText', false, text);
