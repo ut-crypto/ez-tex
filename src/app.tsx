@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { decompressFromEncodedURIComponent } from 'lz-string';
 import { Library } from './components/Library';
+import { Settings } from './components/Settings';
 import { Editor } from './components/Editor';
 import { Preview } from './components/Preview';
 import { MathSheet } from './components/MathSheet';
@@ -13,6 +14,7 @@ import { onSyncEvent } from './sync/state';
 
 type Route =
   | { view: 'library' }
+  | { view: 'settings' }
   | { view: 'editor'; id: string }
   | { view: 'preview'; id: string }
   | { view: 'shared'; doc: Doc };
@@ -27,6 +29,7 @@ function parseHash(): Route {
     toast('リンクを読み取れませんでした');
     return { view: 'library' };
   }
+  if (h === '#/settings') return { view: 'settings' };
   const m = h.match(/^#\/(n|p)\/(.+)$/);
   if (m) return m[1] === 'n' ? { view: 'editor', id: m[2] } : { view: 'preview', id: m[2] };
   return { view: 'library' };
@@ -89,7 +92,9 @@ export function App() {
 
   let screen = null;
   if (route.view === 'library') {
-    screen = <Library onOpen={(id) => go(`#/n/${id}`)} onNew={() => create(newDoc())} onSample={() => create(sampleDoc())} />;
+    screen = <Library onOpen={(id) => go(`#/n/${id}`)} onNew={() => create(newDoc())} onSample={() => create(sampleDoc())} onSettings={() => go('#/settings')} />;
+  } else if (route.view === 'settings') {
+    screen = <Settings onBack={() => go('#/')} />;
   } else if (route.view === 'shared') {
     const d = route.doc;
     screen = (

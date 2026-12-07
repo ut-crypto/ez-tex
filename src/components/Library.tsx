@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { DocMeta } from '../model';
-import { deleteDoc, exportBackup, importBackup, isMemoryOnly, listDocs, loadDoc, onIndexChange, saveDoc, saveFile } from '../storage';
-import { SyncCard } from './SyncPanel';
-import { confirmDialog, toast } from '../state';
+import { deleteDoc, exportBackup, isMemoryOnly, listDocs, loadDoc, onIndexChange, saveDoc, saveFile } from '../storage';
+import { syncStatus } from '../sync/state';
+import { useStore } from '../state';
+import { confirmDialog } from '../state';
 import { cloneBlock, uid } from '../model';
 import { Sheet } from './ui';
 
@@ -10,6 +11,7 @@ interface Props {
   onOpen: (id: string) => void;
   onNew: () => void;
   onSample: () => void;
+  onSettings: () => void;
 }
 
 function fmtDate(t: number): string {
@@ -21,10 +23,10 @@ function fmtDate(t: number): string {
   return `${d.getFullYear() !== now.getFullYear() ? d.getFullYear() + '/' : ''}${d.getMonth() + 1}/${d.getDate()} ${hm}`;
 }
 
-export function Library({ onOpen, onNew, onSample }: Props) {
+export function Library({ onOpen, onNew, onSample, onSettings }: Props) {
   const [docs, setDocs] = useState<DocMeta[] | null>(null);
   const [menu, setMenu] = useState<DocMeta | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const sync = useStore(syncStatus);
 
   const refresh = () => listDocs().then(setDocs);
   useEffect(() => {
@@ -32,28 +34,6 @@ export function Library({ onOpen, onNew, onSample }: Props) {
     // 同期でノートが増えたり変わったりしたら、一覧を描き直す
     return onIndexChange(() => { void refresh(); });
   }, []);
-
-  const backupName = () => {
-    const d = new Date();
-    return `ez-tex-backup-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.json`;
-  };
-
-  const exportAll = async () => {
-    const { json, count } = await exportBackup();
-    if (count === 0) { toast('書き出すノートがありません'); return; }
-    const r = await saveFile(backupName(), json);
-    if (r !== 'cancelled') toast(`${count}件のノートを書き出しました`);
-  };
-
-  const importFile = async (f: File) => {
-    try {
-      const r = await importBackup(await f.text());
-      toast(`読み込み完了：追加 ${r.added}件・更新 ${r.updated}件${r.skipped ? `・変更なし ${r.skipped}件` : ''}`);
-      void refresh();
-    } catch (e) {
-      toast((e as Error).message);
-    }
-  };
 
   const duplicate = async (m: DocMeta) => {
     const d = await loadDoc(m.id);
@@ -87,6 +67,10 @@ export function Library({ onOpen, onNew, onSample }: Props) {
             <p>コードなしで、数式ノートとプリントを作る</p>
           </div>
         </div>
+        {/* 同期・バックアップは設定の画面へ。同期で問題があるときだけ、小さな印を付ける */}
+        <button class="icon-btn lib-gear" aria-label={sync.phase === 'error' ? '設定（同期に問題があります）' : '設定'} onClick={onSettings}>
+          ⚙{sync.phase === 'error' && <span class="gear-alert" aria-hidden="true" />}
+        </button>
       </header>
 
       <div class="lib-actions">
@@ -94,10 +78,8 @@ export function Library({ onOpen, onNew, onSample }: Props) {
         <button class="btn big" onClick={onSample}>サンプルを開く</button>
       </div>
 
-      <SyncCard />
-
       {isMemoryOnly() && (
-        <div class="notice warn">この画面では端末に保存できません（プライベートブラウズなど）。閉じる前にバックアップを書き出してください。</div>
+        <div class="notice warn">この画面では端末に保存できません（プライベートブラウズなど）。閉じる前に、設定（⚙）の「バックアップ」から書き出してください。</div>
       )}
 
       <section class="lib-list" aria-label="ノート一覧">
@@ -123,20 +105,6 @@ export function Library({ onOpen, onNew, onSample }: Props) {
             <button class="icon-btn" aria-label={`${m.title} の操作`} onClick={() => setMenu(m)}>⋯</button>
           </div>
         ))}
-      </section>
-
-      <section class="lib-foot">
-        <h2>バックアップ</h2>
-        <p>ノートはこの端末の中に自動で保存されます。機種変更や別の端末に移すときは、ここから書き出して、移した先で読み込んでください。</p>
-        <div class="lib-actions">
-          <button class="btn" onClick={exportAll}>すべて書き出す</button>
-          <button class="btn" onClick={() => fileRef.current?.click()}>読み込む</button>
-          <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => {
-            const f = (e.target as HTMLInputElement).files?.[0];
-            if (f) void importFile(f);
-            (e.target as HTMLInputElement).value = '';
-          }} />
-        </div>
       </section>
 
       {menu && (
