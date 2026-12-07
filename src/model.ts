@@ -15,9 +15,15 @@ export type TagMode = 'none' | 'auto' | 'custom';
 interface Spannable { span?: boolean }
 
 export interface HeadingBlock extends Spannable { id: string; type: 'heading'; level: HeadingLevel; numbered: boolean; html: string }
-export interface ParaBlock extends Spannable { id: string; type: 'para'; variant: ParaVariant; html: string }
+/** 文章・箇条書きの見た目の調整：indent は字下げの段数（0〜4）、size は文字の大きさ */
+export type TextSize = 'xs' | 's' | 'm' | 'l' | 'xl';
+interface TextLook { indent?: number; size?: TextSize }
+export const TEXT_SIZES: Record<TextSize, number> = { xs: 0.8, s: 0.9, m: 1, l: 1.15, xl: 1.3 };
+export const MAX_INDENT = 4;
+
+export interface ParaBlock extends Spannable, TextLook { id: string; type: 'para'; variant: ParaVariant; html: string }
 export interface MathBlock extends Spannable { id: string; type: 'math'; tex: string; tag: TagMode; tagText: string; align: 'center' | 'left' }
-export interface ListBlock extends Spannable { id: string; type: 'list'; style: ListStyle; items: string[] }
+export interface ListBlock extends Spannable, TextLook { id: string; type: 'list'; style: ListStyle; items: string[] }
 export interface TableBlock extends Spannable { id: string; type: 'table'; rows: string[][]; headerRow: boolean; headerCol: boolean }
 export interface SpaceBlock extends Spannable { id: string; type: 'space'; lines: number; style: SpaceStyle; label: string }
 export interface RuleBlock extends Spannable { id: string; type: 'hr' }

@@ -1,7 +1,7 @@
 // 文書をページに割り付ける。ブラウザ任せの段組み印刷は iPhone の Safari で崩れやすいので、
 // ブロックごとに高さを測り、ページ・段を自分で決めてから固定サイズのページとして印刷する。
 import type { Doc, DocSettings } from './model';
-import { blockHTML, headingHTML, listItemHTML, makeCtx } from './render';
+import { blockHTML, headingHTML, listItemHTML, lookAttr, makeCtx } from './render';
 import { escapeHtml } from './math';
 
 export const PAPERS = {
@@ -33,7 +33,7 @@ function buildItems(doc: Doc): Item[] {
     const span = twoCol && (!!b.span || (b.type === 'heading' && b.level === 'title'));
     if (b.type === 'list') {
       // 箇条書きは項目ごとに段・ページをまたげるようにする
-      b.items.forEach((h, i) => items.push({ html: `<div class="d-list">${listItemHTML(b.style, i, h)}</div>`, span, keep: false, kind: 'block', h: 0 }));
+      b.items.forEach((h, i) => items.push({ html: `<div class="d-list"${lookAttr(b)}>${listItemHTML(b.style, i, h)}</div>`, span, keep: false, kind: 'block', h: 0 }));
       continue;
     }
     if (b.type === 'heading') {

@@ -1,8 +1,8 @@
 import type { CSSProperties } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { BLOCK_LABELS, computeSectionNumbers, computeTags, makeBlock, type Block, type BoxBlock, type Doc, type HeadingBlock, type ImageBlock, type ListBlock, type MathBlock, type ParaBlock, type SpaceBlock, type TableBlock, type DocSettings } from '../model';
+import { MAX_INDENT, TEXT_SIZES, BLOCK_LABELS, computeSectionNumbers, computeTags, makeBlock, type Block, type BoxBlock, type Doc, type HeadingBlock, type ImageBlock, type ListBlock, type MathBlock, type ParaBlock, type SpaceBlock, type TableBlock, type DocSettings } from '../model';
 import { useDocEditor } from '../useDoc';
-import { BlockView, Ctx, addInsideBox, type EditorCtx } from './Blocks';
+import { BlockView, Ctx, addInsideBox, shiftIndent, type EditorCtx } from './Blocks';
 import { activeEditable, focusKey, formatState, formatTick, getEditable, insertMathChip, insertTextAtCaret, primeKeyboard, toggleFormat, type FmtState } from '../editables';
 import { confirmDialog, openMath, toast, useStore } from '../state';
 import { chooseImageFile, pictureFromFile, rotatePicture } from '../image';
@@ -167,7 +167,12 @@ export function Editor({ initial, onBack, onPreview }: Props) {
         </main>
 
         {active ? (
-          <FormatBar barStyle={barStyle} onMath={insertInlineMath} onAdd={() => ctx.openAdd({})} />
+          <FormatBar
+            barStyle={barStyle}
+            onMath={insertInlineMath}
+            onAdd={() => ctx.openAdd({})}
+            onIndent={(delta) => { const id = (activeEditable.get() ?? '').split(':')[0]; if (id) shiftIndent(ctx, id, delta); }}
+          />
         ) : (
           <div class="bottombar" style={barStyle}>
             <button class="btn big" onClick={() => { setAddTarget({}); setSheet('add'); }}>＋ 追加</button>
@@ -220,7 +225,7 @@ function useFormatState(): FmtState {
   return st;
 }
 
-function FormatBar({ barStyle, onMath, onAdd }: { barStyle: CSSProperties; onMath: () => void; onAdd: () => void }) {
+function FormatBar({ barStyle, onMath, onAdd, onIndent }: { barStyle: CSSProperties; onMath: () => void; onAdd: () => void; onIndent: (delta: number) => void }) {
   const [sym, setSym] = useState(false);
   const st = useFormatState();
   const keep = (e: Event) => e.preventDefault();
@@ -240,6 +245,8 @@ function FormatBar({ barStyle, onMath, onAdd }: { barStyle: CSSProperties; onMat
         <button class={`fmt ${st.underline ? 'on' : ''}`} aria-label="下線" aria-pressed={st.underline} onPointerDown={keep} onClick={() => toggleFormat('underline', key())}><u>U</u></button>
         <button class={`fmt ${st.wavy ? 'on' : ''}`} aria-label="波線" aria-pressed={st.wavy} onPointerDown={keep} onClick={() => toggleFormat('wavy', key())}><span class="wavy">波</span></button>
         <button class={`fmt ${sym ? 'on' : ''}`} aria-label="記号" onPointerDown={keep} onClick={() => setSym(!sym)}>①※</button>
+        <button class="fmt" aria-label="字下げを戻す" title="字下げを戻す（Shift+Tab）" onPointerDown={keep} onClick={() => onIndent(-1)}>⇤</button>
+        <button class="fmt" aria-label="1字下げる" title="1字下げる（Tab）" onPointerDown={keep} onClick={() => onIndent(1)}>⇥</button>
         <button class="fmt add" onPointerDown={keep} onClick={onAdd}>＋ 追加</button>
       </div>
     </div>
@@ -314,7 +321,7 @@ function convertText(b: HeadingBlock | ParaBlock, v: TextStyle): Block {
     const level = v === 'section-nonum' ? 'section' : v;
     return { id: b.id, type: 'heading', level, numbered: v === 'section', html: b.html, span: b.span };
   }
-  return { id: b.id, type: 'para', variant: v, html: b.html, span: b.span };
+  return { id: b.id, type: 'para', variant: v, html: b.html, span: b.span, ...(b.type === 'para' ? { indent: b.indent, size: b.size } : {}) };
 }
 
 interface MenuProps {
@@ -396,6 +403,23 @@ function BlockMenu({ b, inBox, twoCol, onClose, apply, onEditMath, onDeleted, on
             {b.tag === 'custom' && (
               <input class="input" value={b.tagText} placeholder="例：(*)、(A)" onInput={(e) => up((x) => ({ ...(x as MathBlock), tagText: (e.target as HTMLInputElement).value }), 'tag:' + b.id)} />
             )}
+          </div>
+        </>
+      )}
+
+      {(b.type === 'para' || b.type === 'list') && (
+        <>
+          <div class="field">
+            <div class="lbl">字下げ（Tab／Shift+Tab でも変えられます）</div>
+            <div class="stepper">
+              <button class="btn" disabled={(b.indent ?? 0) <= 0} onClick={() => up((x) => ({ ...(x as ParaBlock), indent: Math.max(0, ((x as ParaBlock).indent ?? 0) - 1) }))}>－</button>
+              <span>{b.indent ?? 0} 字</span>
+              <button class="btn" disabled={(b.indent ?? 0) >= MAX_INDENT} onClick={() => up((x) => ({ ...(x as ParaBlock), indent: Math.min(MAX_INDENT, ((x as ParaBlock).indent ?? 0) + 1) }))}>＋</button>
+            </div>
+          </div>
+          <div class="field">
+            <div class="lbl">文字の大きさ</div>
+            <Seg value={b.size ?? 'm'} options={(Object.keys(TEXT_SIZES) as (keyof typeof TEXT_SIZES)[]).map((k) => [k, ({ xs: '特小', s: '小', m: 'ふつう', l: '大', xl: '特大' } as const)[k]])} onChange={(v) => up((x) => ({ ...(x as ParaBlock), size: v as ParaBlock['size'] }))} />
           </div>
         </>
       )}
