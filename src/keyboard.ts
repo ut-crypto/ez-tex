@@ -74,12 +74,13 @@ const structure: VirtualKeyboardLayout = {
 const g = (latex: string, upper?: string): Key => (upper ? { latex, shift: upper, variants: [upper] } : { latex });
 const greek: VirtualKeyboardLayout = {
   id: 'jp-greek',
-  label: 'αβ',
+  label: 'αℝ',
   rows: [
     [g('\\alpha'), g('\\beta'), g('\\gamma', '\\Gamma'), g('\\delta', '\\Delta'), g('\\varepsilon'), g('\\zeta'), g('\\eta'), g('\\theta', '\\Theta'), g('\\kappa'), g('\\lambda', '\\Lambda')],
     [g('\\mu'), g('\\nu'), g('\\xi', '\\Xi'), g('\\pi', '\\Pi'), g('\\rho'), g('\\sigma', '\\Sigma'), g('\\tau'), g('\\varphi', '\\Phi'), g('\\chi'), g('\\omega', '\\Omega')],
     [g('\\Delta'), g('\\Sigma'), g('\\Omega'), g('\\Gamma'), g('\\Theta'), g('\\Lambda'), g('\\Phi'), g('\\Pi'), g('\\phi'), g('\\epsilon')],
-    ['[separator-50]', gap2, L, R, BK],
+    // 白抜きの文字（数の集合）：自然数・整数・有理数・実数・複素数
+    [k('\\mathbb{N}', '自然数'), k('\\mathbb{Z}', '整数'), k('\\mathbb{Q}', '有理数'), k('\\mathbb{R}', '実数'), k('\\mathbb{C}', '複素数'), gap2, L, R, BK],
   ],
 };
 
@@ -179,11 +180,14 @@ export const PALETTE: PaletteGroup[] = [
     ],
   },
   {
-    id: 'greek', label: 'ギリシャ文字', items: [
+    id: 'greek', label: 'ギリシャ文字・ℝ など', items: [
       ['alpha', 'α'], ['beta', 'β'], ['gamma', 'γ'], ['delta', 'δ'], ['varepsilon', 'ε'], ['theta', 'θ'], ['lambda', 'λ'], ['mu', 'μ'],
       ['pi', 'π'], ['rho', 'ρ'], ['sigma', 'σ'], ['tau', 'τ'], ['varphi', 'φ'], ['omega', 'ω'],
       ['Gamma', 'Γ'], ['Delta', 'Δ'], ['Theta', 'Θ'], ['Lambda', 'Λ'], ['Sigma', 'Σ'], ['Phi', 'Φ'], ['Omega', 'Ω'],
-    ].map(([n, c]) => ({ tex: `\\${n}`, name: c, key: n })),
+    ].map(([n, c]) => ({ tex: `\\${n}`, name: c, key: n } as PaletteItem)).concat(
+      // 白抜きの文字（数の集合）。キーボードでは NN・ZZ・QQ・RR・CC と打っても入る
+      [['N', '自然数'], ['Z', '整数'], ['Q', '有理数'], ['R', '実数'], ['C', '複素数']].map(([l, n]) => ({ tex: `\\mathbb{${l}}`, name: `${n}（${l}）`, key: l + l })),
+    ),
   },
   {
     id: 'matrix', label: '場合分け・行列', items: [
