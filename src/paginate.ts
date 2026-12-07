@@ -49,11 +49,12 @@ function buildItems(doc: Doc): Item[] {
 function shrinkToFit(wrap: HTMLElement): boolean {
   const box = wrap.getBoundingClientRect();
   let changed = false;
-  wrap.querySelectorAll<HTMLElement>('.d-table, .d-math-body').forEach((el) => {
+  wrap.querySelectorAll<HTMLElement>('.d-table, .d-math-body, .m').forEach((el) => {
     const r = el.getBoundingClientRect();
     // 数式の横に式番号があるときは、その分を引いた幅に収める
     const tag = el.classList.contains('d-math-body') ? el.parentElement?.querySelector<HTMLElement>('.d-tag') : null;
-    const parent = (el.closest('.d-box-body, .d-table-wrap, .d-math') as HTMLElement | null) ?? wrap;
+    // 文中の数式は、その段落（字下げを含む）や表のセルの幅に収める
+    const parent = (el.parentElement?.closest('.d-p, .d-lt, td, th, .d-figcap, .d-box-body, .d-table-wrap, .d-math') as HTMLElement | null) ?? wrap;
     const pr = parent.getBoundingClientRect();
     const cs = getComputedStyle(parent);
     const avail = Math.min(box.right, pr.right - parseFloat(cs.paddingRight || '0')) - Math.max(box.left, pr.left + parseFloat(cs.paddingLeft || '0')) - (tag ? tag.getBoundingClientRect().width + 12 : 0);

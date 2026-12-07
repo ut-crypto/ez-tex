@@ -20,22 +20,34 @@ export function renderMath(tex: string, display = false): string {
   const key = (display ? 'D' : 'I') + tex;
   const hit = cache.get(key);
   if (hit !== undefined) return hit;
+  const opts = { displayMode: display, throwOnError: true, strict: 'ignore' as const, output: 'html' as const, macros: { ...MACROS }, trust: false };
+  const clean = cleanTex(tex);
   let html: string;
   try {
-    html = katex.renderToString(cleanTex(tex), {
-      displayMode: display,
-      throwOnError: true,
-      strict: 'ignore',
-      output: 'html',
-      macros: { ...MACROS },
-      trust: false,
-    });
+    html = katex.renderToString(addBreaks(clean), opts);
   } catch {
-    html = `<span class="tex-error">${escapeHtml(tex || '（数式）')}</span>`;
+    // 改行の位置を足したせいで描けないとき（\text の中など）は、足さずに描く
+    try {
+      html = katex.renderToString(clean, opts);
+    } catch {
+      html = `<span class="tex-error">${escapeHtml(tex || '（数式）')}</span>`;
+    }
   }
   if (cache.size > 500) cache.clear();
   cache.set(key, html);
   return html;
+}
+
+/**
+ * 長い式を段の幅で折り返せるようにする。KaTeX は「＝」「＋」などの後でしか改行しないので、
+ * 括弧のまとまりが並んでいるところ（…)(… や …)⋯(…）にも改行してよい位置（\allowbreak）を入れる。
+ * 表示のときだけ使い、保存する式は変えない。
+ */
+export function addBreaks(tex: string): string {
+  return tex
+    .replace(/(\\right(?:\\\}|\\rbrace|\\rangle|\\rvert|\\rVert|[)\]|.]))(?=\s*(?:\\left|\\cdots|\\ldots|\\dots|\())/g, '$1\\allowbreak ')
+    .replace(/(\)|\])(?=\s*(?:\(|\\left|\\cdots))/g, '$1\\allowbreak ')
+    .replace(/(\\cdots|\\ldots|\\dots)(?=\s*(?:\\left|\())/g, '$1\\allowbreak ');
 }
 
 /** 入力途中の空欄（\placeholder{}）を消し、前後の空白を整える */
