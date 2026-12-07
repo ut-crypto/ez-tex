@@ -50,9 +50,13 @@ export function addBreaks(tex: string): string {
     .replace(/(\\cdots|\\ldots|\\dots)(?=\s*(?:\\left|\())/g, '$1\\allowbreak ');
 }
 
-/** 入力途中の空欄（\placeholder{}）を消し、前後の空白を整える */
+/** 入力途中の空欄（\placeholder{}）を消し、KaTeX が読めない書き方を直し、前後の空白を整える */
 export function cleanTex(tex: string): string {
-  return tex.replace(/\\placeholder(\[[^\]]*\])?\{\}/g, '').trim();
+  return tex
+    .replace(/\\placeholder(\[[^\]]*\])?\{\}/g, '')
+    // MathLive は \middle{\vert} のように区切り記号を { } で囲むことがあるが、KaTeX は囲まない形しか読めない
+    .replace(/\\(left|right|middle|bigg?l?r?|Bigg?l?r?)\s*\{\s*(\\[a-zA-Z]+|\\\{|\\\}|\\\||[^{}\s])\s*\}/g, '\\$1$2')
+    .trim();
 }
 
 export function escapeHtml(s: string): string {
