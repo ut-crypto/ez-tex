@@ -1,8 +1,9 @@
-import { MathfieldElement } from 'mathlive';
+import { MathfieldElement, type Selector } from 'mathlive';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { LAYOUTS } from '../keyboard';
+import { LAYOUTS, PALETTE, paletteLabelTex, type PaletteItem } from '../keyboard';
 import { mathStore, useStore, type MathRequest } from '../state';
 import { renderMath } from '../math';
+import { isDesktop } from '../viewport';
 
 // フォントは KaTeX の CSS で読み込み済みのものを使う。効果音は使わない。
 MathfieldElement.fontsDirectory = null;
@@ -27,6 +28,13 @@ const PRESETS: { tex: string; label: string }[] = [
 ];
 
 const RECENT_KEY = 'ez-tex:recent-math';
+const PALETTE_KEY = 'ez-tex:palette';
+function loadFlag(key: string): string | null {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function saveFlag(key: string, v: string) {
+  try { localStorage.setItem(key, v); } catch { /* noop */ }
+}
 function loadRecent(): string[] {
   try { return JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]'); } catch { return []; }
 }
@@ -59,6 +67,11 @@ function MathSheetInner({ req }: { req: MathRequest }) {
   const [jp, setJp] = useState('');
   const [tag, setTag] = useState(req.tag ?? { mode: 'none' as const, text: '' });
   const [recent] = useState(loadRecent);
+  // PC では画面キーボードを出さず、必要なときだけ記号パレットを開く
+  const [pc] = useState(isDesktop);
+  const [palette, setPalette] = useState(() => pc && loadFlag(PALETTE_KEY) === '1');
+  const [group, setGroup] = useState(() => loadFlag(PALETTE_KEY + ':group') ?? PALETTE[0].id);
+  const actions = useRef({ done: () => {}, cancel: () => {} });
 
   useEffect(() => {
     const mf = new MathfieldElement();
@@ -69,7 +82,9 @@ function MathSheetInner({ req }: { req: MathRequest }) {
     mf.setAttribute('aria-label', '数式');
     mf.addEventListener('input', () => setLatex(mf.value));
     mf.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); cancel(); }
+      if (e.key === 'Escape') { e.preventDefault(); actions.current.cancel(); }
+      // PC ではキーボードの Enter で「完了」
+      if (pc && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); actions.current.done(); }
     });
     host.current!.appendChild(mf);
     mfRef.current = mf;
@@ -89,7 +104,7 @@ function MathSheetInner({ req }: { req: MathRequest }) {
     kbd.addEventListener('geometrychange', onGeo);
     kbd.addEventListener('virtual-keyboard-toggle', onGeo);
     window.addEventListener('resize', onGeo);
-    const t = setTimeout(() => { mf.focus(); kbd.show({ animate: true }); }, 30);
+    const t = setTimeout(() => { mf.focus(); if (!pc) kbd.show({ animate: true }); }, 30);
     // 表示アニメーションの後にもう一度測る
     const t2 = setTimeout(onGeo, 400);
     document.body.classList.add('math-open');
@@ -118,6 +133,7 @@ function MathSheetInner({ req }: { req: MathRequest }) {
     mathStore.set(null);
     req.onCancel?.();
   };
+  actions.current = { done, cancel };
 
   const insert = (tex: string) => {
     const mf = mfRef.current;
@@ -134,6 +150,18 @@ function MathSheetInner({ req }: { req: MathRequest }) {
     setPanel(null);
     refocus();
   };
+
+  // 記号パレットのボタン：数式の入力（画面キーボードと同じ動き）か、行列の行・列の操作
+  const runItem = (it: PaletteItem) => {
+    const mf = mfRef.current;
+    if (!mf) return;
+    mf.focus();
+    if (it.cmd) mf.executeCommand(it.cmd as Selector);
+    else if (it.tex) mf.executeCommand(['insert', it.tex, { focus: true, feedback: false, mode: 'math', format: 'latex', resetStyle: true }]);
+    setLatex(mf.value);
+  };
+  const togglePalette = () => setPalette((v) => { saveFlag(PALETTE_KEY, v ? '0' : '1'); return !v; });
+  const pickGroup = (id: string) => { setGroup(id); saveFlag(PALETTE_KEY + ':group', id); };
 
   // ボタンを押してもフォーカスが数式から外れないようにする
   const keep = (e: Event) => e.preventDefault();
@@ -154,6 +182,7 @@ function MathSheetInner({ req }: { req: MathRequest }) {
         </div>
         <div class="mf-host" ref={host} />
         <div class="msheet-tools">
+          {pc && <button class={`chip accent ${palette ? 'on' : ''}`} onPointerDown={keep} onClick={togglePalette} aria-expanded={palette}>∑ 記号パレット</button>}
           <button class={`chip ${panel === 'text' ? 'on' : ''}`} onPointerDown={keep} onClick={() => toggle('text')}>あ 日本語</button>
           <button class={`chip ${panel === 'presets' ? 'on' : ''}`} onPointerDown={keep} onClick={() => toggle('presets')}>定番・最近の式</button>
           <button class={`chip ${panel === 'code' ? 'on' : ''}`} onPointerDown={keep} onClick={() => toggle('code')}>LaTeX</button>
@@ -165,6 +194,36 @@ function MathSheetInner({ req }: { req: MathRequest }) {
             </span>
           )}
         </div>
+        {pc && palette && (
+          <div class="msheet-panel palette">
+            <div class="pal-tabs" role="tablist">
+              {PALETTE.map((g) => (
+                <button role="tab" aria-selected={group === g.id} class={group === g.id ? 'on' : ''} onPointerDown={keep} onClick={() => pickGroup(g.id)}>{g.label}</button>
+              ))}
+            </div>
+            <div class="pal-grid">
+              {(PALETTE.find((g) => g.id === group) ?? PALETTE[0]).items.map((it) => (
+                <button
+                  class="pal-key"
+                  title={`${it.name}${it.key ? `（キーボードで「${it.key}」と打っても入力できます）` : ''}`}
+                  aria-label={it.name}
+                  onPointerDown={keep}
+                  onClick={() => runItem(it)}
+                >
+                  {it.label
+                    ? <span class="pal-text">{it.label}</span>
+                    : <span class="pal-tex" dangerouslySetInnerHTML={{ __html: renderMath(paletteLabelTex(it.tex ?? '')) }} />}
+                  {it.key && <kbd class="pal-sc">{it.key}</kbd>}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {pc && !palette && (
+          <div class="msheet-panel pc-hint">
+            キーボードでそのまま入力できます：<kbd>/</kbd> 分数　<kbd>^</kbd> 累乗　<kbd>_</kbd> 添字　<kbd>sqrt</kbd> ルート　<kbd>pi</kbd> π　<kbd>-&gt;</kbd> →　<kbd>Enter</kbd> 完了
+          </div>
+        )}
         {req.mode === 'block' && tag.mode === 'custom' && (
           <div class="msheet-panel row">
             <label class="lbl" for="tagtext">式番号</label>

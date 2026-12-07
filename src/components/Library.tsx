@@ -20,10 +20,6 @@ function fmtDate(t: number): string {
   return `${d.getFullYear() !== now.getFullYear() ? d.getFullYear() + '/' : ''}${d.getMonth() + 1}/${d.getDate()} ${hm}`;
 }
 
-function isStandalone(): boolean {
-  return matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
-}
-
 export function Library({ onOpen, onNew, onSample }: Props) {
   const [docs, setDocs] = useState<DocMeta[] | null>(null);
   const [menu, setMenu] = useState<DocMeta | null>(null);
@@ -134,12 +130,6 @@ export function Library({ onOpen, onNew, onSample }: Props) {
             (e.target as HTMLInputElement).value = '';
           }} />
         </div>
-        {!isStandalone() && (
-          <p class="install-hint">
-            ホーム画面に追加すると、アプリのように全画面で使え、オフラインでも開けます。
-            iPhone：Safari の共有ボタン →「ホーム画面に追加」／Android：Chrome のメニュー →「ホーム画面に追加」
-          </p>
-        )}
       </section>
 
       {menu && (
