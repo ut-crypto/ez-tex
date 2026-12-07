@@ -171,8 +171,19 @@ button:disabled { opacity: .38; cursor: default; }
 @keyframes up { from { transform: translateY(24px); opacity: .6; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 10px 4px 18px; }
+/* 高さを変えられるシート：上端のつまみ（と見出しの行）を上下に動かす */
+.sheet.resizable { animation: none; }
+.sheet-grab { flex: none; display: flex; justify-content: center; align-items: center; height: 26px; margin-bottom: -6px; cursor: ns-resize; touch-action: none; }
+.sheet-grab::before { content: ""; width: 48px; height: 5px; border-radius: 3px; background: #c9c4ba; transition: background-color .15s, width .15s; }
+.sheet-grab:hover::before, .sheet-grab:focus-visible::before, .sheet-grab:active::before { width: 64px; background: var(--ink); }
+.sheet-grab:focus-visible { outline: none; }
+.sheet.resizable .sheet-head { touch-action: none; cursor: ns-resize; padding-top: 4px; }
+/* シートの後ろに出す「印刷したときの見え方」 */
+.sheet-behind { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; background: #d9d6cf; padding-top: env(safe-area-inset-top); padding-bottom: calc(var(--sheet-h, 50vh) + 12px); }
+.behind-label { position: sticky; top: 8px; z-index: 2; width: fit-content; margin: 8px auto 0; padding: 4px 12px; border-radius: 999px; background: rgba(28, 31, 35, .78); color: #fff; font-size: 12px; font-weight: 600; }
+.sheet-behind .pages-wrap { padding: 0 10px; }
 .sheet-title { font-weight: 700; font-size: 17px; }
-.sheet-body { overflow-y: auto; padding: 4px 18px 20px; }
+.sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 4px 18px 20px; }
 .dialog { position: relative; width: min(360px, 90vw); padding: 20px; border-radius: 16px; background: #fff; box-shadow: 0 10px 40px rgba(0, 0, 0, .25); }
 .dialog p { margin: 0 0 16px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }

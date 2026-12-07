@@ -33,19 +33,26 @@ export function shareUrl(doc: Doc): string {
   return location.href.split('#')[0] + '#share=' + compressToEncodedURIComponent(JSON.stringify(withoutImages(doc)));
 }
 
-export function Preview({ doc, onBack, onSettings, onSaveShared }: Props) {
+/**
+ * 印刷したときのページを、画面の幅に合わせて縮小して並べる。
+ * delay を指定すると、文書が続けて変わる間（文字の入力中など）は組み直しを待つ。
+ */
+export function PagesView({ doc, delay = 0, onPages }: { doc: Doc; delay?: number; onPages?: (n: number) => void }) {
   const measure = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const [out, setOut] = useState<{ html: string; pages: number } | null>(null);
   const [zoom, setZoom] = useState(0.5);
-  const s = doc.settings;
-  const paper = PAPERS[s.paper];
+  const paper = PAPERS[doc.settings.paper];
+  const cb = useRef(onPages);
+  cb.current = onPages;
 
   useEffect(() => {
     let alive = true;
-    setOut(null);
-    paginate(doc, measure.current!).then((r) => { if (alive) setOut(r); });
-    return () => { alive = false; };
+    // 組み直している間は前のページを出したままにする（ちらつかないように）
+    const t = setTimeout(() => {
+      paginate(doc, measure.current!).then((r) => { if (alive) { setOut(r); cb.current?.(r.pages); } });
+    }, delay);
+    return () => { alive = false; clearTimeout(t); };
   }, [doc]);
 
   useEffect(() => {
@@ -56,6 +63,26 @@ export function Preview({ doc, onBack, onSettings, onSaveShared }: Props) {
     ro.observe(el);
     return () => ro.disconnect();
   }, [paper.w]);
+
+  return (
+    <>
+      <div class="pages-wrap" ref={wrap}>
+        {out ? (
+          <div class="pages" style={{ zoom: String(zoom) }} dangerouslySetInnerHTML={{ __html: out.html }} />
+        ) : (
+          <div class="loading">ページを組んでいます…</div>
+        )}
+      </div>
+      <div class="measure-host" ref={measure} aria-hidden="true" />
+    </>
+  );
+}
+
+export function Preview({ doc, onBack, onSettings, onSaveShared }: Props) {
+  const [pages, setPages] = useState<number | null>(null);
+  const s = doc.settings;
+  const paper = PAPERS[s.paper];
+  useEffect(() => { setPages(null); }, [doc]);
 
   // 用紙サイズの指定。共有メニューの「プリント」から印刷しても効くよう、表示している間ずっと入れておく
   useEffect(() => {
@@ -91,7 +118,7 @@ export function Preview({ doc, onBack, onSettings, onSaveShared }: Props) {
         <button class="icon-btn" aria-label="戻る" onClick={onBack}>‹</button>
         <div class="topbar-title">{onSaveShared ? '共有されたノート' : '印刷・PDF'}</div>
         {onSaveShared && <button class="btn small" onClick={onSaveShared}>保存</button>}
-        <button class="btn primary small" disabled={!out} onClick={print}>印刷 / PDF</button>
+        <button class="btn primary small" disabled={pages === null} onClick={print}>印刷 / PDF</button>
       </header>
       <div class="preview-tools">
         {onSettings && (
@@ -102,7 +129,7 @@ export function Preview({ doc, onBack, onSettings, onSaveShared }: Props) {
           </div>
         )}
         <div class="hint">
-          {out ? `${s.paper}・${s.columns}段組み・${out.pages}ページ。` : 'ページを組んでいます…'}
+          {pages !== null ? `${s.paper}・${s.columns}段組み・${pages}ページ。` : 'ページを組んでいます…'}
           「印刷 / PDF」→ 印刷画面で、プリンタで印刷するか、共有ボタンから「ファイルに保存」で PDF にできます。
         </div>
         {ios && (
@@ -116,14 +143,7 @@ export function Preview({ doc, onBack, onSettings, onSaveShared }: Props) {
           </div>
         )}
       </div>
-      <div class="pages-wrap" ref={wrap}>
-        {out ? (
-          <div class="pages" style={{ zoom: String(zoom) }} dangerouslySetInnerHTML={{ __html: out.html }} />
-        ) : (
-          <div class="loading">ページを組んでいます…</div>
-        )}
-      </div>
-      <div class="measure-host" ref={measure} aria-hidden="true" />
+      <PagesView doc={doc} onPages={setPages} />
     </div>
   );
 }
