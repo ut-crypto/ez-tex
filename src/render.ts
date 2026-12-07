@@ -22,6 +22,8 @@ export function headingHTML(b: Extract<Block, { type: 'heading' }>, num: number 
   const body = renderRich(b.html);
   if (b.level === 'title') return `<h1 class="d-title">${body}</h1>`;
   if (b.level === 'section') return `<h2 class="d-sec">${num ? `<span class="d-num">${num}</span>` : ''}<span class="d-sec-t">${body}</span></h2>`;
+  if (b.level === 'band') return `<h2 class="d-band"><span class="d-band-mk"></span><span class="d-band-t">${body}</span><span class="d-band-bar"></span></h2>`;
+  if (b.level === 'tag') return `<h3 class="d-htag"><span class="d-htag-t">${body}</span></h3>`;
   return `<h3 class="d-sub">${body}</h3>`;
 }
 
@@ -35,6 +37,7 @@ export function blockHTML(b: Block, ctx: RenderCtx): string {
     case 'box': return boxHTML(b, ctx);
     case 'space': return spaceHTML(b);
     case 'hr': return '<hr class="d-hr">';
+    case 'image': return imageHTML(b);
     case 'pagebreak': case 'colbreak': return '';
   }
 }
@@ -48,9 +51,29 @@ function tableHTML(b: Extract<Block, { type: 'table' }>): string {
 }
 
 function boxHTML(b: Extract<Block, { type: 'box' }>, ctx: RenderCtx): string {
-  const title = b.style === 'titled' ? `<div class="d-box-title">${renderRich(b.title) || '&#8203;'}</div>` : '';
+  const t = renderRich(b.title);
+  let head = '';
+  if (b.style === 'titled') head = `<div class="d-box-title">${t || '&#8203;'}</div>`;
+  else if (b.style === 'problem') {
+    const sub = renderRich(b.sub ?? '');
+    head = `<div class="d-prob-head"><span class="d-prob-title">${t || '&#8203;'}</span>${sub ? `<span class="d-prob-sub">${sub}</span>` : ''}</div>`;
+  } else if (b.style === 'legend' && t) head = `<div class="d-legend">${t}</div>`;
   const body = b.children.map((c: InnerBlock) => blockHTML(c, ctx)).join('');
-  return `<div class="d-box d-box-${b.style}">${title}<div class="d-box-body">${body}</div></div>`;
+  return `<div class="d-box d-box-${b.style}">${head}<div class="d-box-body">${body}</div></div>`;
+}
+
+/** 画像として表示してよい data URL か（読み込んだバックアップに細工があっても HTML を壊さない） */
+export function safeImageSrc(src: string): string {
+  return /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(src) ? src : '';
+}
+
+export function imageHTML(b: Extract<Block, { type: 'image' }>): string {
+  const src = safeImageSrc(b.src);
+  const w = Math.max(10, Math.min(100, Number(b.width) || 100));
+  const ratio = `${Math.max(1, Number(b.w) || 1)} / ${Math.max(1, Number(b.h) || 1)}`;
+  const img = src ? `<img class="d-img" src="${src}" alt="" style="width:${w}%;aspect-ratio:${ratio}">` : `<div class="d-img-empty" style="width:${w}%;aspect-ratio:${ratio}">（画像）</div>`;
+  const cap = renderRich(b.caption ?? '');
+  return `<figure class="d-fig d-fig-${b.align}">${img}${cap ? `<figcaption class="d-figcap">${cap}</figcaption>` : ''}</figure>`;
 }
 
 function spaceHTML(b: Extract<Block, { type: 'space' }>): string {

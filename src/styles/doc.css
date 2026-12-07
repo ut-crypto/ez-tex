@@ -61,6 +61,21 @@
 }
 h1.d-title, h2.d-sec, h3.d-sub { font-weight: 700; }
 
+/* ■＋灰色の帯の見出し */
+.d-band { display: flex; align-items: center; gap: .45em; margin: .85em 0 .35em; font: 700 1.1em/1.45 var(--head-font); }
+.d-band-mk { flex: none; width: .9em; height: .9em; background: #111; }
+.d-band-t { flex: 0 1 auto; min-width: 2em; }
+.d-band-bar { flex: 1 1 1.5em; min-width: 1.5em; height: .5em; background: #c9c9c9; }
+/* タグ型の見出し（「(3)について」など） */
+.d-htag { margin: .7em 0 .3em; }
+.d-htag-t {
+  display: inline-block; min-width: 3em;
+  padding: .12em 1.5em .12em .6em;
+  background: #e8e8e8; border-left: .25em solid #222;
+  clip-path: polygon(0 0, calc(100% - .75em) 0, 100% 50%, calc(100% - .75em) 100%, 0 100%);
+  font: 700 .95em/1.5 var(--head-font);
+}
+
 /* 本文 */
 .d-p { margin: .12em 0; text-align: justify; overflow-wrap: anywhere; }
 .d-p-body { text-indent: 1em; }
@@ -117,6 +132,26 @@ h1.d-title, h2.d-sec, h3.d-sub { font-weight: 700; }
 .d-box-body { padding: .4em .9em .5em; }
 .d-box-shaded { border: 0; background: #e8e8e8; border-radius: 1.6mm; }
 .d-box-frame { border-width: .3mm; border-radius: 1.2mm; }
+.d-box-bold { border-width: .7mm; border-radius: 2.6mm; }
+.d-box-dashed { border: .35mm dashed #444; border-radius: 1mm; }
+/* 問題の枠：灰色の地、左に太い線、「第1問」と出典 */
+.d-box-problem { border: 0; border-left: 2.2mm solid #111; border-radius: 0 1.5mm 1.5mm 0; background: #e2e2e2; }
+.d-prob-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: .3em 1em; padding: .5em .9em 0; }
+.d-prob-title { min-width: 3em; padding: 0 .3em .05em .1em; border-bottom: .45mm solid #111; font: 700 1.2em/1.4 var(--head-font); }
+.d-prob-sub { font: 500 .8em/1.4 var(--head-font); color: #333; }
+/* 枠線の上に見出しを載せる枠（【改題】など） */
+.d-box-legend { position: relative; overflow: visible; margin-top: 1.15em; border-width: .3mm; border-radius: .8mm; }
+.d-legend { position: absolute; top: 0; left: .8em; transform: translateY(-55%); max-width: calc(100% - 1.6em); padding: 0 .35em; background: #fff; font: 700 .92em/1.4 var(--head-font); }
+.d-box-legend > .d-box-body { padding-top: .75em; }
+
+/* 写真・図 */
+.d-fig { margin: .5em 0; }
+.d-fig-left { text-align: left; }
+.d-fig-center { text-align: center; }
+.d-fig-right { text-align: right; }
+.d-img { display: inline-block; max-width: 100%; height: auto; vertical-align: top; }
+.d-img-empty { display: inline-grid; place-items: center; max-width: 100%; background: #eee; color: #888; font: .85em var(--head-font); }
+.d-figcap { margin-top: .25em; font-size: .85em; line-height: 1.5; color: #333; }
 
 /* 余白・解答欄 */
 .d-space { position: relative; margin: .5em 0; box-sizing: border-box; }
@@ -141,7 +176,7 @@ h1.d-title, h2.d-sec, h3.d-sub { font-weight: 700; }
 }
 .pg-head {
   flex: none;
-  height: 8mm;
+  height: 9mm;
   box-sizing: border-box;
   display: flex;
   justify-content: space-between;
@@ -153,6 +188,15 @@ h1.d-title, h2.d-sec, h3.d-sub { font-weight: 700; }
   font: 500 .78em/1.2 var(--head-font);
   color: #333;
 }
+.pg-head-l { flex: 1; min-width: 0; }
+.pg-head-r { text-align: right; }
+.pg-num {
+  flex: none; display: inline-grid; place-items: center;
+  width: 6.6mm; height: 6.6mm; margin-bottom: -.6mm; border-radius: 50%;
+  background: #111; color: #fff;
+  font: italic 700 1.15em/1 "Times New Roman", "Hiragino Mincho ProN", serif;
+}
+.pg-footrule { position: absolute; left: var(--pm); right: var(--pm); bottom: calc(var(--pm) - 3mm); border-top: .45mm solid #222; }
 .pg-body { flex: 1; min-height: 0; padding-top: 0; }
 .pg-head + .pg-body { padding-top: 0; }
 .pg-foot { position: absolute; left: 0; right: 0; bottom: 5mm; text-align: center; font: .78em/1 var(--head-font); color: #333; }

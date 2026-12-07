@@ -2,26 +2,35 @@
 // ごく小さな HTML の部分集合（太字・下線・波線・文中数式・改行のみ）で持つ。
 
 export type ParaVariant = 'body' | 'plain' | 'center' | 'note';
-export type HeadingLevel = 'title' | 'section' | 'sub';
+/** title: タイトル / section: ❶番号付き見出し / sub: 小見出し / band: ■＋灰色の帯 / tag: タグ型（「(3)について」など） */
+export type HeadingLevel = 'title' | 'section' | 'sub' | 'band' | 'tag';
 export type ListStyle = 'bullet' | 'num' | 'paren' | 'roman' | 'circled';
-export type BoxStyle = 'titled' | 'shaded' | 'frame';
+/** titled: 黒い帯のタイトル / problem: 問題（灰色＋左の太線＋出典） / legend: 枠線上にタイトル（【改題】など）
+ *  shaded: 網掛け / frame: 枠線 / bold: 太枠 / dashed: 点線 */
+export type BoxStyle = 'titled' | 'problem' | 'legend' | 'shaded' | 'frame' | 'bold' | 'dashed';
 export type SpaceStyle = 'blank' | 'lines' | 'box';
 export type TagMode = 'none' | 'auto' | 'custom';
 
-export interface HeadingBlock { id: string; type: 'heading'; level: HeadingLevel; numbered: boolean; html: string }
-export interface ParaBlock { id: string; type: 'para'; variant: ParaVariant; html: string }
-export interface MathBlock { id: string; type: 'math'; tex: string; tag: TagMode; tagText: string; align: 'center' | 'left' }
-export interface ListBlock { id: string; type: 'list'; style: ListStyle; items: string[] }
-export interface TableBlock { id: string; type: 'table'; rows: string[][]; headerRow: boolean; headerCol: boolean }
-export interface SpaceBlock { id: string; type: 'space'; lines: number; style: SpaceStyle; label: string }
-export interface RuleBlock { id: string; type: 'hr' }
+/** 2段組みのとき、段をまたいで全幅に置く（枠の中のブロックでは使わない） */
+interface Spannable { span?: boolean }
+
+export interface HeadingBlock extends Spannable { id: string; type: 'heading'; level: HeadingLevel; numbered: boolean; html: string }
+export interface ParaBlock extends Spannable { id: string; type: 'para'; variant: ParaVariant; html: string }
+export interface MathBlock extends Spannable { id: string; type: 'math'; tex: string; tag: TagMode; tagText: string; align: 'center' | 'left' }
+export interface ListBlock extends Spannable { id: string; type: 'list'; style: ListStyle; items: string[] }
+export interface TableBlock extends Spannable { id: string; type: 'table'; rows: string[][]; headerRow: boolean; headerCol: boolean }
+export interface SpaceBlock extends Spannable { id: string; type: 'space'; lines: number; style: SpaceStyle; label: string }
+export interface RuleBlock extends Spannable { id: string; type: 'hr' }
+/** 写真・図。src は縮小した画像の data URL、w/h はその画素数（縦横比に使う）、width は段の幅に対する % */
+export interface ImageBlock extends Spannable { id: string; type: 'image'; src: string; w: number; h: number; width: number; align: 'left' | 'center' | 'right'; caption: string }
 export interface PageBreakBlock { id: string; type: 'pagebreak' }
 export interface ColBreakBlock { id: string; type: 'colbreak' }
 
 /** 枠の中に入れられるブロック（枠の入れ子はしない） */
-export type InnerBlock = HeadingBlock | ParaBlock | MathBlock | ListBlock | TableBlock | SpaceBlock | RuleBlock;
+export type InnerBlock = HeadingBlock | ParaBlock | MathBlock | ListBlock | TableBlock | SpaceBlock | RuleBlock | ImageBlock;
 
-export interface BoxBlock { id: string; type: 'box'; style: BoxStyle; title: string; children: InnerBlock[] }
+/** sub は問題の枠の右上に小さく出す文字（出典など） */
+export interface BoxBlock extends Spannable { id: string; type: 'box'; style: BoxStyle; title: string; sub?: string; children: InnerBlock[] }
 
 export type Block = InnerBlock | BoxBlock | PageBreakBlock | ColBreakBlock;
 export type BlockType = Block['type'];
@@ -38,8 +47,15 @@ export interface DocSettings {
   /** 用紙上部に入れる見出し（左右）。空なら出さない */
   headerLeft: string;
   headerRight: string;
-  pageNumbers: boolean;
+  /** ページ番号：なし／下中央／上の左／上の外側（見開きで左右交互） */
+  pageNumber: PageNumberPos;
+  /** 最初のページの番号 */
+  pageStart: number;
+  /** ページの下に横線を引く */
+  footerRule: boolean;
 }
+
+export type PageNumberPos = 'none' | 'bottom' | 'top-left' | 'top-outer';
 
 export interface Doc {
   id: string;
@@ -59,7 +75,9 @@ export const DEFAULT_SETTINGS: DocSettings = {
   size: 'normal',
   headerLeft: '',
   headerRight: '',
-  pageNumbers: true,
+  pageNumber: 'bottom',
+  pageStart: 1,
+  footerRule: false,
 };
 
 export function uid(): string {
@@ -80,6 +98,7 @@ export function makeBlock(type: BlockType): Block {
     case 'pagebreak': return { id, type };
     case 'colbreak': return { id, type };
     case 'box': return { id, type, style: 'titled', title: '', children: [{ id: uid(), type: 'para', variant: 'plain', html: '' }] };
+    case 'image': return { id, type, src: '', w: 4, h: 3, width: 70, align: 'center', caption: '' };
   }
 }
 
@@ -103,6 +122,17 @@ export function cloneBlock<T extends Block>(b: T): T {
   return c;
 }
 
+/** 設定を整える（以前の「pageNumbers: true/false」も読めるようにする） */
+function normalizeSettings(raw: unknown): DocSettings {
+  const r = (raw ?? {}) as Partial<DocSettings> & { pageNumbers?: boolean };
+  const s: DocSettings = { ...DEFAULT_SETTINGS, ...r };
+  if (!('pageNumber' in r) && typeof r.pageNumbers === 'boolean') s.pageNumber = r.pageNumbers ? 'bottom' : 'none';
+  if (!['none', 'bottom', 'top-left', 'top-outer'].includes(s.pageNumber)) s.pageNumber = 'bottom';
+  s.pageStart = Number.isFinite(s.pageStart) ? Math.max(0, Math.min(9999, Math.round(s.pageStart))) : 1;
+  delete (s as DocSettings & { pageNumbers?: boolean }).pageNumbers;
+  return s;
+}
+
 /** 古いデータや壊れたデータを読み込んでも落ちないように整える */
 export function normalizeDoc(raw: unknown): Doc {
   const d = (raw ?? {}) as Partial<Doc>;
@@ -112,7 +142,7 @@ export function normalizeDoc(raw: unknown): Doc {
     title: base.title,
     createdAt: typeof d.createdAt === 'number' ? d.createdAt : base.createdAt,
     updatedAt: typeof d.updatedAt === 'number' ? d.updatedAt : base.updatedAt,
-    settings: { ...DEFAULT_SETTINGS, ...(d.settings ?? {}) },
+    settings: normalizeSettings(d.settings),
     blocks: Array.isArray(d.blocks) ? (d.blocks.filter((b) => b && typeof b === 'object' && 'type' in b) as Block[]) : base.blocks,
   };
 }
@@ -128,6 +158,7 @@ export const BLOCK_LABELS: Record<BlockType, string> = {
   hr: '区切り線',
   pagebreak: '改ページ',
   colbreak: '段替え',
+  image: '写真・図',
 };
 
 /** 数式ブロックの式番号を文書の順に ①②… と割り当てる */

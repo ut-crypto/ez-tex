@@ -19,8 +19,18 @@ function isIOSStandalone(): boolean {
   return (navigator as Navigator & { standalone?: boolean }).standalone === true;
 }
 
+/** 画像はリンクに入れるには大きすぎるので外す */
+function withoutImages(doc: Doc): Doc {
+  const strip = <T extends { type: string }>(b: T): T => (b.type === 'image' ? { ...b, src: '' } : b);
+  return { ...doc, blocks: doc.blocks.map((b) => (b.type === 'box' ? { ...b, children: b.children.map(strip) } : strip(b))) };
+}
+
+function hasImages(doc: Doc): boolean {
+  return doc.blocks.some((b) => b.type === 'image' || (b.type === 'box' && b.children.some((c) => c.type === 'image')));
+}
+
 export function shareUrl(doc: Doc): string {
-  return location.href.split('#')[0] + '#share=' + compressToEncodedURIComponent(JSON.stringify(doc));
+  return location.href.split('#')[0] + '#share=' + compressToEncodedURIComponent(JSON.stringify(withoutImages(doc)));
 }
 
 export function Preview({ doc, onBack, onSettings, onSaveShared }: Props) {
@@ -98,6 +108,7 @@ export function Preview({ doc, onBack, onSettings, onSaveShared }: Props) {
         {ios && (
           <div class="hint warn">
             ホーム画面から開いたアプリでは、印刷画面が出ないことがあります。その場合は Safari で開いて印刷してください。
+            {hasImages(doc) && '（写真・図はリンクに含められないため、Safari 側では表示されません）'}
             <div class="tools-row">
               <a class="btn small" href={shareUrl(doc)} target="_blank" rel="noopener">Safariで開く</a>
               <button class="btn small" onClick={copyLink}>リンクをコピー</button>

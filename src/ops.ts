@@ -122,7 +122,12 @@ export function editableKeys(doc: Doc): string[] {
       case 'heading': case 'para': keys.push(b.id); break;
       case 'list': b.items.forEach((_, i) => keys.push(`${b.id}:${i}`)); break;
       case 'table': b.rows.forEach((r, i) => r.forEach((_, j) => keys.push(`${b.id}:${i}:${j}`))); break;
-      case 'box': keys.push(`${b.id}:title`); b.children.forEach(visit); break;
+      case 'box':
+        if (b.style === 'titled' || b.style === 'problem' || b.style === 'legend') keys.push(`${b.id}:title`);
+        if (b.style === 'problem') keys.push(`${b.id}:sub`);
+        b.children.forEach(visit);
+        break;
+      case 'image': keys.push(`${b.id}:cap`); break;
       default: break;
     }
   };
