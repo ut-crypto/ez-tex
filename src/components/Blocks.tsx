@@ -1,7 +1,7 @@
 // 編集画面の各ブロック
 import { createContext } from 'preact';
 import { memo } from 'preact/compat';
-import { useContext } from 'preact/hooks';
+import { useContext, useLayoutEffect, useRef } from 'preact/hooks';
 import type { Block, BoxBlock, Doc, HeadingBlock, ImageBlock, InnerBlock, ListBlock, MathBlock, ParaBlock, SpaceBlock, TableBlock } from '../model';
 import { makeBlock } from '../model';
 import { RichText } from './RichText';
@@ -146,8 +146,49 @@ function ParaView({ b }: { b: ParaBlock }) {
   );
 }
 
+/**
+ * 数式を段の幅に収める。KaTeX は下付き文字で終わる式などで右に 2px ほどはみ出すので、
+ * スクロールにはせず、本当に入りきらないとき（数 px を超えるとき）だけ縮める。
+ * 縮めても読みにくいほど長いときだけ、横にスクロールできるようにする。
+ */
+function useFitMath(deps: unknown[]) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let lastW = -1;
+    const fit = () => {
+      const body = el.querySelector<HTMLElement>('.d-math-body');
+      if (!body) return;
+      body.style.zoom = '';
+      body.classList.remove('scroll');
+      const math = el.querySelector<HTMLElement>('.d-math');
+      const cs = math ? getComputedStyle(math) : null;
+      const pad = cs ? parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) : 0;
+      const tagEl = el.querySelector<HTMLElement>('.d-tag');
+      const avail = el.clientWidth - pad - (tagEl ? tagEl.offsetWidth + 16 : 0);
+      const w = body.scrollWidth;
+      if (avail <= 0 || w <= avail + 4) return;
+      const z = avail / w;
+      body.style.zoom = Math.max(0.55, Math.floor(z * 1000) / 1000).toString();
+      if (z < 0.55) body.classList.add('scroll');
+    };
+    fit();
+    // 幅が変わったときだけ測り直す（高さの変化では測らない：縮めた結果で何度も呼ばれないように）
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth === lastW) return;
+      lastW = el.clientWidth;
+      fit();
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, deps);
+  return ref;
+}
+
 function MathView({ b, tag }: { b: MathBlock; tag?: string }) {
   const ctx = useContext(Ctx);
+  const fitRef = useFitMath([b.tex, tag, b.align]);
   const edit = () => {
     ctx.select(b.id);
     openMath({
@@ -162,6 +203,7 @@ function MathView({ b, tag }: { b: MathBlock; tag?: string }) {
   };
   return (
     <div
+      ref={fitRef}
       class="math-tap"
       role="button"
       tabIndex={0}
