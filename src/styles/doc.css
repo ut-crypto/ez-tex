@@ -19,6 +19,8 @@
 
 .doc .katex { font-size: 1.08em; }
 .doc .m { margin: 0 .12em; }
+/* □数字：文字と同じくらいの高さの、細い四角 */
+.boxnum { display: inline-block; min-width: 1.05em; padding: 0 .14em; border: .08em solid currentColor; font: 500 .86em/1.15 var(--head-font); text-align: center; vertical-align: .08em; text-indent: 0; }
 .doc .tex-error { font-family: ui-monospace, monospace; font-size: .85em; color: #b42318; background: #fff1ef; padding: 0 .2em; }
 .doc .d-empty { color: #999; font-family: var(--head-font); font-size: .9em; }
 
