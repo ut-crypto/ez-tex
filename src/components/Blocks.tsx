@@ -86,7 +86,7 @@ export const BlockView = memo(function BlockView({ block, selected, tag, num, ta
 function HeadingView({ b, num }: { b: HeadingBlock; num?: number }) {
   const ctx = useContext(Ctx);
   const cls = ({ title: 'd-title', section: 'd-sec', sub: 'd-sub', band: 'd-band', tag: 'd-htag' } as const)[b.level];
-  const ph = ({ title: 'タイトル（例：第24回 平面上の曲線）', section: '見出し', sub: '小見出し', band: '見出し（■と帯）', tag: '例：(3)について' } as const)[b.level];
+  const ph = ({ title: 'タイトル', section: '見出し', sub: '小見出し', band: '見出し（■と帯）', tag: '例：(3)について' } as const)[b.level];
   return (
     <div class={cls}>
       {b.level === 'section' && num ? <span class="d-num">{num}</span> : null}
