@@ -10,7 +10,9 @@
   },
   "dependencies": {
     "firebase": "^13.4.0",
+    "html-to-image": "^1.11.13",
     "idb-keyval": "^6.3.0",
+    "jspdf": "^4.2.1",
     "katex": "^0.19.1",
     "lz-string": "^1.5.0",
     "mathlive": "^0.111.4",

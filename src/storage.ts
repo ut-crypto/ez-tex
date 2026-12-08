@@ -161,8 +161,9 @@ export async function importBackup(text: string): Promise<{ added: number; updat
 }
 
 /** ファイルを端末に保存する。iPhone では共有シート（「ファイルに保存」など）を使う */
-export async function saveFile(name: string, content: string, mime = 'application/json'): Promise<'shared' | 'downloaded' | 'cancelled'> {
-  const blob = new Blob([content], { type: mime });
+export async function saveFile(name: string, content: string | Blob, mime = 'application/json'): Promise<'shared' | 'downloaded' | 'cancelled'> {
+  const blob = content instanceof Blob ? content : new Blob([content], { type: mime });
+  mime = blob.type || mime;
   const file = new File([blob], name, { type: mime });
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
   const isTouch = matchMedia('(pointer: coarse)').matches;
