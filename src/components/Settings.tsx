@@ -4,6 +4,7 @@ import { exportBackup, importBackup, saveFile } from '../storage';
 import { toast, useStore } from '../state';
 import { applyUpdate, BUILD_TIME, checkForUpdate, updateStore } from '../pwa';
 import { SyncCard } from './SyncPanel';
+import { HelperCard } from './HelperCard';
 
 function fmtTime(t: number | string | null): string {
   if (!t) return '';
@@ -80,6 +81,7 @@ export function Settings({ onBack }: { onBack: () => void }) {
       <div class="settings-body">
         <UpdateCard />
         <SyncCard />
+        <HelperCard />
 
         <section class="set-card" aria-label="バックアップ">
           <h2>バックアップ</h2>

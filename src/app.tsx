@@ -7,10 +7,10 @@ import { Preview } from './components/Preview';
 import { MathSheet } from './components/MathSheet';
 import { ConfirmHost, ToastHost } from './components/ui';
 import { newDoc, normalizeDoc, uid, type Doc } from './model';
-import { loadDoc, requestPersist, saveDoc } from './storage';
+import { getMeta, loadDoc, requestPersist, saveDoc } from './storage';
 import { sampleDoc } from './sample';
 import { toast } from './state';
-import { onSyncEvent } from './sync/state';
+import { onSyncEvent, type HelperUndo } from './sync/state';
 
 type Route =
   | { view: 'library' }
@@ -39,9 +39,19 @@ function go(hash: string) {
   if (location.hash !== hash) location.hash = hash;
 }
 
+/** 指定したブロックが描かれるのを待って、そこまで動かし、少しの間だけ色を付ける */
+function reveal(blockId: string, tries = 40) {
+  const el = document.querySelector<HTMLElement>(`.page-edit [data-id="${CSS.escape(blockId)}"]`);
+  if (!el) { if (tries > 0) setTimeout(() => reveal(blockId, tries - 1), 100); return; }
+  el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  el.classList.add('just-added');
+  setTimeout(() => el.classList.remove('just-added'), 2600);
+}
+
 export function App() {
   const [route, setRoute] = useState<Route>(parseHash);
   const [doc, setDoc] = useState<Doc | null>(null);
+  const [undoTo, setUndoTo] = useState<Doc | undefined>(undefined);
   // 別の端末での変更を反映するとき、編集画面を作り直すための番号
   const [epoch, setEpoch] = useState(0);
   const routeRef = useRef(route);
@@ -63,6 +73,15 @@ export function App() {
       go('#/');
     } else if (e.type === 'conflict') {
       toast(`「${e.title}」が2つの端末で同時に変更されたため、片方を「（別の端末の版）」として残しました`, undefined, 6000);
+    } else if (e.type === 'helper-added') {
+      const what = e.summary ? `「${e.summary}」を` : '';
+      const note = e.missed ? '（一部、場所が見つからなかったので確かめてください）' : '';
+      const show = () => {
+        go(`#/n/${e.id}`);
+        if (e.blockId) reveal(e.blockId);
+      };
+      if (openId === e.id && !e.inEditor) void loadDoc(e.id).then((d) => { if (d) { setDoc(d); setEpoch((n) => n + 1); } });
+      toast(`Claude が「${e.title}」に${what}入れました${note}`, { label: '見る', run: show }, 6000);
     }
   }), []);
 
@@ -77,11 +96,14 @@ export function App() {
   useEffect(() => {
     if (route.view !== 'editor' && route.view !== 'preview') { setDoc(null); return; }
     let alive = true;
-    loadDoc(route.id).then((d) => {
+    void (async () => {
+      const d = await loadDoc(route.id);
+      const u = d && await getMeta<HelperUndo>('helper-undo:' + d.id);
       if (!alive) return;
+      setUndoTo(d && u && u.after === d.updatedAt ? u.before : undefined);
       if (!d) { toast('ノートが見つかりませんでした'); go('#/'); return; }
       setDoc(d);
-    });
+    })();
     return () => { alive = false; };
   }, [route.view === 'editor' || route.view === 'preview' ? route.view + route.id : route.view]);
 
@@ -111,7 +133,7 @@ export function App() {
     );
   } else if (doc && doc.id === route.id) {
     screen = route.view === 'editor' ? (
-      <Editor key={`${doc.id}:${epoch}`} initial={doc} onBack={() => go('#/')} onPreview={(d) => { setDoc(d); go(`#/p/${d.id}`); }} />
+      <Editor key={`${doc.id}:${epoch}`} initial={doc} undoTo={undoTo} onBack={() => go('#/')} onPreview={(d) => { setDoc(d); go(`#/p/${d.id}`); }} />
     ) : (
       <Preview
         doc={doc}

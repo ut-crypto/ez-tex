@@ -216,11 +216,9 @@ button:disabled { opacity: .38; cursor: default; }
 .toast {
   position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 300;
   transform: translateX(-50%);
-  display: flex; align-items: center; gap: 8px;
-  max-width: calc(100vw - 24px); padding: 8px 8px 8px 16px;
+  display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px;
   border-radius: 12px; background: var(--ink); color: #fff; font-size: 14px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, .25);
-}
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .25); width: max-content; max-width: calc(100vw - 32px); }
 .toast > span { padding: 4px 8px 4px 0; }
 body.math-open .toast { bottom: auto; top: calc(env(safe-area-inset-top) + 10px); }
 
@@ -355,3 +353,10 @@ body {
 .preview-tools { padding: 8px 12px 4px; width: min(760px, 100%); margin: 0 auto; }
 .tools-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
 .pages-wrap { flex: 1; padding: 0 12px 40px; overflow-x: hidden; }
+
+/* Claude からの追加 */
+.helper-form { display: flex; gap: 8px; }
+.helper-form .btn { flex: none; }
+.set-text > .sync-dot { display: inline-block; margin-right: 8px; }
+.blk.just-added { animation: just-added 2.6s ease-out; }
+@keyframes just-added { 0%, 55% { background: #dbe9ff; } 100% { background: transparent; } }

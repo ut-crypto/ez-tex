@@ -1,0 +1,29 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // uid の人が、ログイン中の相手（Claude の専用アカウント）に許可を出しているか
+    function helps(uid) {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/grants/$(uid))
+        && get(/databases/$(database)/documents/grants/$(uid)).data.helper == request.auth.uid;
+    }
+
+    // 自分のノートは、自分だけが読み書きできる
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    // 許可した相手ができるのは、ノートを読むことと、追加の依頼を置くことだけ
+    match /users/{uid}/docs/{id} {
+      allow read: if helps(uid);
+    }
+    match /users/{uid}/inbox/{id} {
+      allow read, create, delete: if helps(uid);
+    }
+
+    // 許可の記録（出す・取り消すのは本人だけ）
+    match /grants/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read: if request.auth != null && resource.data.helper == request.auth.uid;
+    }
+  }
+}
