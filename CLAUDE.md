@@ -48,3 +48,14 @@
 - 手順は「Step1　…」、結論や言い換えは「→」、条件や場合の並びは「・」。
 - 独立した式は `math` の左寄せ。短い式は文中に入れる。変数や式は、ただの文字ではなく数式にする。
 - 文体は短い体言止め・常体。教科書の文章を丸写しにせず、定石として使える形に縮める。大事な語だけ太字か下線。
+
+## 普通のチャットから使うための窓口（`connector/`）
+
+Cloudflare Workers に置く MCP サーバー。claude.ai の「カスタムコネクタ」につなぐと、普通のチャットやプロジェクトの Claude が
+ノートを読み、追加を届けられる。できることと守りは `scripts/helper.mjs` と同じ（同じ専用アカウントを使う）。
+
+- 書き方のルールは `connector/rules.ts` にもある。この文書のルールを直したら、両方をそろえる。
+- 秘密の値（`HELPER_EMAIL`・`HELPER_PASSWORD`・`OWNER_UID`・`MCP_KEY`）は Worker の secret に入れる。リポジトリには書かない。
+  つなぐアドレスは `https://<公開先>/mcp/<MCP_KEY>` で、**アドレスそのものが合い鍵**。
+- 公開：`npx wrangler deploy -c connector/wrangler.jsonc`（Cloudflare の API トークンが必要）。main に入れても自動では更新されない。
+- 専用アカウントを作り直したときは、Worker の secret も新しくする。
