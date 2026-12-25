@@ -37,7 +37,7 @@
 - ブロックの形は `src/model.ts`。文中の数式は `<span class="m" data-tex="…"></span>`、太字 `<b>`、下線 `<u>`、波線 `<span class="wavy">`。
 - □数字は `<span class="m" data-tex="\boxed{1}"></span>`。
 - 図は写真から切り抜いて `image` ブロックに入れる（`data:image/jpeg;base64,…`、`w`・`h` は画素数、全体で 1MB まで）。
-  `cover: true` で、余白なしの1ページ全面（表紙）になる。ページ番号は付かず、数にも入らない。
+  `cover: true` で、1ページ全面（表紙。周りの余白は5mm）になる。ページ番号は付かず、数にも入らない。
 
 ### 書き方のルール（ユーザーが自分で作ったノートから）
 

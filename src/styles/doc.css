@@ -200,8 +200,8 @@ h1.d-title, h2.d-sec, h3.d-sub { font-weight: 700; }
   font: italic 700 1.15em/1 "Times New Roman", "Hiragino Mincho ProN", serif;
 }
 .pg-footrule { position: absolute; left: var(--pm); right: var(--pm); bottom: calc(var(--pm) - 3mm); border-top: .45mm solid #222; }
-/* 表紙：余白なしで全面 */
-.pg-cover { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }
+/* 表紙：ほぼ全面。家のプリンタは紙の端まで刷れないので、周りを 5mm 空ける */
+.pg-cover { position: absolute; left: 5mm; top: 5mm; width: calc(100% - 10mm); height: calc(100% - 10mm); object-fit: cover; }
 .pg-body { flex: 1; min-height: 0; padding-top: 0; }
 .pg-head + .pg-body { padding-top: 0; }
 .pg-foot { position: absolute; left: 0; right: 0; bottom: 5mm; text-align: center; font: .78em/1 var(--head-font); color: #333; }

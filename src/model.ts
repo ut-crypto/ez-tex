@@ -32,7 +32,7 @@ export interface TableBlock extends Spannable { id: string; type: 'table'; rows:
 export interface SpaceBlock extends Spannable { id: string; type: 'space'; lines: number; style: SpaceStyle; label: string }
 export interface RuleBlock extends Spannable { id: string; type: 'hr' }
 /** 写真・図。src は縮小した画像の data URL、w/h はその画素数（縦横比に使う）、width は段の幅に対する %。
- *  cover にすると、余白なしで1ページ全面に置く（表紙。ページ番号は付かず、数にも入れない） */
+ *  cover にすると、1ページ全面に置く（表紙。ページ番号は付かず、数にも入れない） */
 export interface ImageBlock extends Spannable { id: string; type: 'image'; src: string; w: number; h: number; width: number; align: 'left' | 'center' | 'right'; caption: string; cover?: boolean }
 export interface PageBreakBlock { id: string; type: 'pagebreak' }
 export interface ColBreakBlock { id: string; type: 'colbreak' }
