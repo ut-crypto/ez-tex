@@ -135,13 +135,17 @@ const cmds = {
       const r = await page.evaluate(async ({ note, body }) => {
         const [{ applyOps }, { normalizeDoc }, { saveDoc }] = await Promise.all([import('/src/inbox.ts'), import('/src/model.ts'), import('/src/storage.ts')]);
         const res = applyOps(normalizeDoc(note), body.ops ?? []);
+        const after = JSON.stringify(res.doc);
+        const blank = document.createElement('canvas').toDataURL('image/png');
+        for (const b of res.doc.blocks) if (b.type === 'image' && b.src.startsWith('img:')) b.src = blank;
         await saveDoc(res.doc);
         location.hash = '#/p/' + res.doc.id;
-        return { added: res.added.length, missed: res.missed };
+        return { added: res.added.length, missed: res.missed, after };
       }, { note: JSON.parse(readFileSync(noteFile, 'utf8')), body: JSON.parse(readFileSync(bodyFile, 'utf8')) });
       await page.waitForSelector('.pages .page');
       await page.waitForTimeout(800);
       mkdirSync(outDir, { recursive: true });
+      writeFileSync(resolve(outDir, 'after.json'), r.after);
       const pages = page.locator('.pages .page');
       const n = await pages.count();
       for (let i = 0; i < n; i++) await pages.nth(i).screenshot({ path: resolve(outDir, `page-${i + 1}.png`) });
