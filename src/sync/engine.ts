@@ -19,7 +19,6 @@ import {
 import { normalizeDoc, uid as newId, type Block, type Doc } from '../model';
 import { deleteDoc, getMeta, listDocs, loadDoc, onLocalChange, saveDoc, setMeta } from '../storage';
 import { applyOps, cleanBlocks, type InboxBody } from '../inbox';
-import { HELPER_UID } from '../firebase-config';
 import { emitSyncEvent, helperGranted, openEditor, patchStatus, syncStatus, type HelperUndo } from './state';
 
 interface RemoteDoc { title: string; updatedAt: number; createdAt: number; deleted: boolean; body: string; v: number }
@@ -35,7 +34,7 @@ let user: User | null = null;
 let meta: Meta | null = null;
 let unsub: Unsubscribe | null = null;
 let unsubInbox: Unsubscribe | null = null;
-let helperUid = HELPER_UID;
+let emulating = false;
 let queue: Promise<unknown> = Promise.resolve();
 let busy = 0;
 let failed = false;
@@ -55,7 +54,7 @@ export function init(config: FirebaseOptions, emulator: boolean) {
   if (emulator) {
     connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
     connectFirestoreEmulator(db, '127.0.0.1', 8085);
-    helperUid = localStorage.getItem('ez-tex:helper') ?? helperUid;
+    emulating = true;
   }
   onAuthStateChanged(auth, (u) => { void onUser(u); });
   onLocalChange((c) => {
@@ -345,7 +344,7 @@ async function pushDoc(id: string) {
 
 // ---------------------------------------------------------------- Claude からの追加
 //
-// 許可した相手（HELPER_UID）は users/{自分}/inbox に「追加の依頼」を置ける。それをこの端末が受け取り、
+// 許可した相手（public/helper.json の専用アカウント）は users/{自分}/inbox に「追加の依頼」を置ける。それをこの端末が受け取り、
 // 自分でノートに反映して、いつもの同期で送る。相手がノートを直接書き換えることはない。
 
 interface InboxDoc { docId: string; body: string; at: number; status: 'pending' | 'claimed' | 'done'; by?: string; claimedAt?: number }
@@ -356,11 +355,32 @@ const me = newId(); // この画面の印（2台が同時に受け取ったと�
 const grantRef = () => doc(db, 'grants', user!.uid);
 const inboxCol = () => collection(db, 'users', user!.uid, 'inbox');
 
+/** Claude の専用アカウント。uid は番号（秘密ではない）、n は何代目か（作り直すたびに増える） */
+interface Helper { uid: string; n: number }
+interface Grant { helper: string; code: string; at: number; n?: number }
+
+/** アプリの更新を待たずに新しくできるよう、番号はアプリに埋め込まず、公開先のファイルから毎回読む */
+async function loadHelper(): Promise<Helper | null> {
+  try {
+    const h = (emulating
+      ? JSON.parse(localStorage.getItem('ez-tex:helper') ?? 'null')
+      : await (await fetch('./helper.json', { cache: 'no-store' })).json()) as Helper | null;
+    return h && /^[A-Za-z0-9]{10,128}$/.test(h.uid) && Number.isInteger(h.n) ? { uid: h.uid, n: h.n } : null;
+  } catch { return null; }
+}
+
 async function checkHelper() {
   const u = user;
   try {
-    const g = await getDoc(grantRef());
-    if (user === u) helperGranted.set(g.exists() && (g.data() as { helper: string }).helper === helperUid);
+    const [g, helper] = await Promise.all([getDoc(grantRef()), loadHelper()]);
+    if (user !== u) return;
+    if (!g.exists()) { helperGranted.set(false); return; }
+    const cur = g.data() as Grant;
+    // 専用アカウントが作り直されていたら、許可を新しい方へ引き継ぐ（取り消してあれば記録がないので、ここには来ない）
+    if (helper && helper.uid !== cur.helper && helper.n > (cur.n ?? 0)) {
+      await setDoc(grantRef(), { ...cur, helper: helper.uid, n: helper.n } satisfies Grant);
+    }
+    if (user === u) helperGranted.set(true);
   } catch {
     if (user === u) helperGranted.set(false);
   }
@@ -368,8 +388,10 @@ async function checkHelper() {
 
 export async function grantHelper(code: string) {
   if (!user) throw new Error('先にログインしてください');
+  const helper = await loadHelper();
+  if (!helper) throw new Error('許可できませんでした。通信を確かめてください');
   try {
-    await setDoc(grantRef(), { helper: helperUid, code: code.trim(), at: Date.now() });
+    await setDoc(grantRef(), { helper: helper.uid, n: helper.n, code: code.trim(), at: Date.now() } satisfies Grant);
   } catch (e) {
     throw new Error((e as { code?: string }).code === 'permission-denied'
       ? 'Firebase のルールがまだ新しくなっていないようです（ルールを貼り替えて「公開」を押してください）'
