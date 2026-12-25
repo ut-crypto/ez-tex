@@ -29,7 +29,7 @@ function buildItems(doc: Doc): Item[] {
   const items: Item[] = [];
   for (const b of doc.blocks) {
     if (b.type === 'pagebreak' || b.type === 'colbreak') { items.push({ html: '', span: false, keep: false, kind: b.type, h: 0 }); continue; }
-    // 表紙の画像は、余白なしで1ページ全面に置く
+    // 表紙の画像は、1ページ全面に置く（周りの余白は doc.css）
     if (b.type === 'image' && b.cover && safeImageSrc(b.src)) { items.push({ html: `<img class="pg-cover" src="${safeImageSrc(b.src)}" alt="">`, span: false, keep: false, kind: 'cover', h: 0 }); continue; }
     // 2段組みで「全幅」にしたブロックは、段をまたいでページの幅いっぱいに置く（タイトルは常に全幅）
     const span = twoCol && (!!b.span || (b.type === 'heading' && b.level === 'title'));

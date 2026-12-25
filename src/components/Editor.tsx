@@ -466,7 +466,7 @@ function BlockMenu({ b, inBox, twoCol, onClose, apply, onEditMath, onDeleted, on
             <div class="field">
               <div class="lbl">置き方</div>
               <Seg value={b.cover ? 'cover' : 'normal'} options={[['normal', 'ふつう'], ['cover', '表紙（1ページ全面）']]} onChange={(v) => up((x) => ({ ...(x as ImageBlock), cover: v === 'cover' }))} />
-              {b.cover && <div class="hint">余白なしで1ページいっぱいに置きます。縦横比が用紙と違うときは、はみ出す分が切れます。ページ番号は付かず、次のページから数えます。</div>}
+              {b.cover && <div class="hint">1ページいっぱいに置きます（印刷で切れないよう、周りに5mmの余白が付きます）。縦横比が用紙と違うときは、はみ出す分が切れます。ページ番号は付かず、次のページから数えます。</div>}
             </div>
           )}
           {!b.cover && <><div class="field">
