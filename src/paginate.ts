@@ -69,6 +69,42 @@ function shrinkToFit(wrap: HTMLElement): boolean {
   return changed;
 }
 
+/** 折り返せない式が次の行へ送られ、残った数文字が行の幅いっぱいに引き伸ばされる段落を、左寄せにする。変えたら true
+ *  （測る間は左寄せにしてあるので、行の右の余りがそのまま「伸ばされる量」になる） */
+function loosenLines(wrap: HTMLElement): boolean {
+  let changed = false;
+  wrap.querySelectorAll<HTMLElement>('.d-p:not(.d-p-center)').forEach((p) => {
+    if (!p.querySelector('.m')) return;
+    const right = p.getBoundingClientRect().right;
+    let edge = -Infinity; // 今の行の右端
+    let text = 0; // 今の行の、伸び縮みする文字の幅
+    let loose = false;
+    const put = (r: DOMRect, isText: boolean) => {
+      if (r.width === 0) return;
+      if (r.left < edge - 2) { // 左へ戻った ＝ 次の行に移った
+        if (right - edge > text * 0.2) loose = true;
+        text = 0;
+      }
+      edge = r.right;
+      if (isText) text += r.width;
+    };
+    const walk = (node: Node) => {
+      if (node.nodeType === Node.TEXT_NODE) {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        Array.from(range.getClientRects()).forEach((r) => put(r, true));
+      } else if (node instanceof HTMLElement) {
+        if (node.tagName === 'BR') { edge = -Infinity; text = 0; }
+        else if (node.classList.contains('m')) node.querySelectorAll('.katex-base').forEach((b) => put(b.getBoundingClientRect(), false));
+        else node.childNodes.forEach(walk);
+      }
+    };
+    p.childNodes.forEach(walk);
+    if (loose) { p.classList.add('d-p-loose'); changed = true; }
+  });
+  return changed;
+}
+
 /** 画像の読み込み（デコード）が終わるまで待つ */
 async function waitImages(root: HTMLElement) {
   const imgs = Array.from(root.querySelectorAll('img'));
@@ -113,7 +149,8 @@ export async function paginate(doc: Doc, host: HTMLElement): Promise<{ html: str
     if (it.kind !== 'block') return;
     const w = wrappers[i];
     // 段の幅に入りきらない表・数式は、縮小して収める
-    if (shrinkToFit(w)) it.html = w.innerHTML;
+    const shrunk = shrinkToFit(w);
+    if (loosenLines(w) || shrunk) it.html = w.innerHTML;
     it.h = w.getBoundingClientRect().height;
   });
   box.remove();

@@ -36,7 +36,7 @@ const RICH = ['html', 'title', 'sub', 'caption'] as const;
 /** 届いた中身を、許可したタグだけに整える */
 function cleanFields(o: Record<string, unknown>): Record<string, unknown> {
   const r = { ...o };
-  for (const k of RICH) if (typeof r[k] === 'string') r[k] = sanitize(r[k] as string);
+  for (const k of RICH) if (typeof r[k] === 'string') r[k] = sanitize(r[k] as string).replace(/ {2}/g, ' \u00a0'); // 半角空白2つは、そのままだと1つ分に縮む
   if (Array.isArray(r.items)) r.items = r.items.map((x) => sanitize(String(x)));
   if (Array.isArray(r.rows)) r.rows = r.rows.map((row) => (Array.isArray(row) ? row.map((x) => sanitize(String(x))) : []));
   if (Array.isArray(r.children)) r.children = cleanBlocks(r.children as Partial<Block>[]).filter(isInnerType);

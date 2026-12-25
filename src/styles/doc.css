@@ -82,6 +82,7 @@ h1.d-title, h2.d-sec, h3.d-sub { font-weight: 700; }
 .d-p { margin: .12em 0; text-align: justify; overflow-wrap: anywhere; }
 .d-p-body { text-indent: 1em; }
 .d-p-center { text-align: center; }
+.d-p-loose, .measure .d-p:not(.d-p-center) { text-align: left; }
 .d-p-note { font-size: .86em; color: #333; line-height: 1.65; }
 .d-p-note::before { content: "▶ "; font-size: .85em; }
 .d-p-note.no-mark::before { content: none; }
