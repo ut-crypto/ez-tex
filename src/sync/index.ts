@@ -41,3 +41,5 @@ export async function signUpWithEmail(email: string, password: string) { return 
 export async function resetPassword(email: string) { return (await get()).resetPassword(email); }
 export async function signOutSync() { return (await get()).signOutUser(); }
 export async function syncNow() { return (await get()).syncNow(); }
+export async function grantHelper(code: string) { return (await get()).grantHelper(code); }
+export async function revokeHelper() { return (await get()).revokeHelper(); }

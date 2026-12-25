@@ -19,10 +19,11 @@ export interface DocEditor {
   isDirty: () => boolean;
 }
 
-export function useDocEditor(initial: Doc): DocEditor {
+/** undoTo を渡すと、開いてすぐの「元に戻す」でその状態に戻せる（Claude が足す前など） */
+export function useDocEditor(initial: Doc, undoTo?: Doc): DocEditor {
   const [doc, setDoc] = useState(initial);
   const cur = useRef(initial);
-  const undoStack = useRef<Doc[]>([]);
+  const undoStack = useRef<Doc[]>(undoTo ? [undoTo] : []);
   const redoStack = useRef<Doc[]>([]);
   const lastKey = useRef<{ key: string; t: number } | null>(null);
   const timer = useRef(0);

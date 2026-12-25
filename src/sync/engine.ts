@@ -13,12 +13,14 @@ import {
   sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, signOut, type Auth, type User,
 } from 'firebase/auth';
 import {
-  collection, connectFirestoreEmulator, doc, getDoc, getDocs, initializeFirestore, memoryLocalCache,
-  onSnapshot, runTransaction, writeBatch, type Firestore, type Unsubscribe,
+  collection, connectFirestoreEmulator, deleteDoc as deleteRemote, doc, getDoc, getDocs, initializeFirestore, memoryLocalCache,
+  onSnapshot, runTransaction, setDoc, writeBatch, type Firestore, type Unsubscribe,
 } from 'firebase/firestore';
 import { normalizeDoc, uid as newId, type Block, type Doc } from '../model';
 import { deleteDoc, getMeta, listDocs, loadDoc, onLocalChange, saveDoc, setMeta } from '../storage';
-import { emitSyncEvent, openEditor, patchStatus, syncStatus } from './state';
+import { applyOps, cleanBlocks, type InboxBody } from '../inbox';
+import { HELPER_UID } from '../firebase-config';
+import { emitSyncEvent, helperGranted, openEditor, patchStatus, syncStatus, type HelperUndo } from './state';
 
 interface RemoteDoc { title: string; updatedAt: number; createdAt: number; deleted: boolean; body: string; v: number }
 interface Known { r: number; l: number }
@@ -32,6 +34,8 @@ let db: Firestore;
 let user: User | null = null;
 let meta: Meta | null = null;
 let unsub: Unsubscribe | null = null;
+let unsubInbox: Unsubscribe | null = null;
+let helperUid = HELPER_UID;
 let queue: Promise<unknown> = Promise.resolve();
 let busy = 0;
 let failed = false;
@@ -51,6 +55,7 @@ export function init(config: FirebaseOptions, emulator: boolean) {
   if (emulator) {
     connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
     connectFirestoreEmulator(db, '127.0.0.1', 8085);
+    helperUid = localStorage.getItem('ez-tex:helper') ?? helperUid;
   }
   onAuthStateChanged(auth, (u) => { void onUser(u); });
   onLocalChange((c) => {
@@ -71,6 +76,9 @@ export function init(config: FirebaseOptions, emulator: boolean) {
 async function onUser(u: User | null) {
   unsub?.();
   unsub = null;
+  unsubInbox?.();
+  unsubInbox = null;
+  helperGranted.set(null);
   user = u;
   if (!u) {
     meta = null;
@@ -84,7 +92,8 @@ async function onUser(u: User | null) {
   const saved = await getMeta<Meta>('sync');
   meta = saved && saved.uid === u.uid ? saved : { uid: u.uid, known: {}, images: {} };
   run(fullSync);
-  run(async () => listen());
+  run(async () => { listen(); listenInbox(); });
+  void checkHelper();
 }
 
 function authMessage(e: unknown): string {
@@ -332,6 +341,119 @@ async function pushDoc(id: string) {
     if (!(e instanceof Conflict)) throw e;
     await applyRemote(id, e.remote);
   }
+}
+
+// ---------------------------------------------------------------- Claude からの追加
+//
+// 許可した相手（HELPER_UID）は users/{自分}/inbox に「追加の依頼」を置ける。それをこの端末が受け取り、
+// 自分でノートに反映して、いつもの同期で送る。相手がノートを直接書き換えることはない。
+
+interface InboxDoc { docId: string; body: string; at: number; status: 'pending' | 'claimed' | 'done'; by?: string; claimedAt?: number }
+const CLAIM_MS = 60_000;
+const INBOX_WAIT_MS = 3000;
+const me = newId(); // この画面の印（2台が同時に受け取ったとき、片方だけが反映するため）
+
+const grantRef = () => doc(db, 'grants', user!.uid);
+const inboxCol = () => collection(db, 'users', user!.uid, 'inbox');
+
+async function checkHelper() {
+  const u = user;
+  try {
+    const g = await getDoc(grantRef());
+    if (user === u) helperGranted.set(g.exists() && (g.data() as { helper: string }).helper === helperUid);
+  } catch {
+    if (user === u) helperGranted.set(false);
+  }
+}
+
+export async function grantHelper(code: string) {
+  if (!user) throw new Error('先にログインしてください');
+  try {
+    await setDoc(grantRef(), { helper: helperUid, code: code.trim(), at: Date.now() });
+  } catch (e) {
+    throw new Error((e as { code?: string }).code === 'permission-denied'
+      ? 'Firebase のルールがまだ新しくなっていないようです（ルールを貼り替えて「公開」を押してください）'
+      : '許可できませんでした。通信を確かめてください');
+  }
+  helperGranted.set(true);
+}
+
+export async function revokeHelper() {
+  if (!user) return;
+  await deleteRemote(grantRef());
+  helperGranted.set(false);
+}
+
+function listenInbox() {
+  if (!user) return;
+  unsubInbox = onSnapshot(inboxCol(), (snap) => {
+    snap.docChanges()
+      .filter((ch) => ch.type !== 'removed' && (ch.doc.data() as InboxDoc).status === 'pending')
+      .sort((a, b) => (a.doc.data() as InboxDoc).at - (b.doc.data() as InboxDoc).at)
+      .forEach((ch) => {
+        // そのノートを編集中の端末が先に受け取る（ほかの端末が先に反映すると、書きかけの版と分かれてしまうため）
+        const wait = openEditor.current?.id === (ch.doc.data() as InboxDoc).docId ? 0 : INBOX_WAIT_MS;
+        setTimeout(() => run(() => takeInbox(ch.doc.id)), wait);
+      });
+    // 途中で閉じられて止まったままの依頼は、もう一度受け取る
+    snap.docs.forEach((d) => {
+      const x = d.data() as InboxDoc;
+      if (x.status === 'claimed' && x.by !== me && Date.now() - (x.claimedAt ?? 0) > CLAIM_MS) run(() => takeInbox(d.id));
+    });
+  }, (e) => console.error('[inbox]', e));
+}
+
+async function takeInbox(itemId: string) {
+  if (!user || !meta) return;
+  const ref = doc(db, 'users', user.uid, 'inbox', itemId);
+  const item = await runTransaction(db, async (tx) => {
+    const s = await tx.get(ref);
+    if (!s.exists()) return null;
+    const x = s.data() as InboxDoc;
+    if (x.status === 'done' || (x.status === 'claimed' && Date.now() - (x.claimedAt ?? 0) <= CLAIM_MS)) return null;
+    tx.update(ref, { status: 'claimed', by: me, claimedAt: Date.now() });
+    return x;
+  });
+  if (!item) return;
+  const result = await applyInbox(item).catch((e) => { console.error('[inbox]', e); return 'error'; });
+  await setDoc(ref, { docId: item.docId, body: '', at: item.at, status: 'done', by: me, doneAt: Date.now(), result });
+}
+
+async function applyInbox(item: InboxDoc): Promise<string> {
+  const body = JSON.parse(item.body) as InboxBody;
+  const summary = String(body.summary ?? '');
+  const id = item.docId;
+  if (body.newDoc) {
+    if (await loadDoc(id)) return 'exists';
+    const now = Date.now();
+    const d = normalizeDoc({ ...body.newDoc, id, createdAt: now, updatedAt: now });
+    d.blocks = cleanBlocks(d.blocks);
+    await saveDoc(d);
+    emitSyncEvent({ type: 'helper-added', id, title: d.title, summary, blockId: null, inEditor: false, missed: 0 });
+    return 'ok';
+  }
+  const ops = body.ops ?? [];
+  const ed = openEditor.current;
+  if (ed && ed.id === id) {
+    // 開いている編集画面に入れる（書きかけの内容を残したまま、「元に戻す」も効く）
+    let res: ReturnType<typeof applyOps> | null = null;
+    let title = '';
+    ed.apply((d) => { res = applyOps(d, ops); title = d.title; return res.doc; });
+    await ed.flush();
+    const r = res as ReturnType<typeof applyOps> | null;
+    emitSyncEvent({ type: 'helper-added', id, title, summary, blockId: r?.added[0] ?? null, inEditor: true, missed: r?.missed ?? 0 });
+    return r?.missed ? `missed:${r.missed}` : 'ok';
+  }
+  const before = await loadDoc(id);
+  if (!before) return 'no-doc';
+  const r = applyOps(before, ops);
+  if (r.doc !== before) {
+    const next = { ...r.doc, updatedAt: Date.now() };
+    await saveDoc(next);
+    await setMeta('helper-undo:' + id, { before, after: next.updatedAt } satisfies HelperUndo);
+  }
+  emitSyncEvent({ type: 'helper-added', id, title: before.title, summary, blockId: r.added[0] ?? null, inEditor: false, missed: r.missed });
+  return r.missed ? `missed:${r.missed}` : 'ok';
 }
 
 // ---------------------------------------------------------------- 写真・図

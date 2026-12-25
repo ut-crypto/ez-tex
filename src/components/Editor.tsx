@@ -12,7 +12,7 @@ import { PagesView } from './Preview';
 import { useBottomBarStyle } from '../viewport';
 import { openEditor } from '../sync/state';
 
-interface Props { initial: Doc; onBack: () => void; onPreview: (doc: Doc) => void }
+interface Props { initial: Doc; undoTo?: Doc; onBack: () => void; onPreview: (doc: Doc) => void }
 
 /** 文字入力中のキーボードを閉じる（シートを開くとき） */
 function blurActive() {
@@ -21,8 +21,8 @@ function blurActive() {
   activeEditable.set(null);
 }
 
-export function Editor({ initial, onBack, onPreview }: Props) {
-  const ed = useDocEditor(initial);
+export function Editor({ initial, undoTo, onBack, onPreview }: Props) {
+  const ed = useDocEditor(initial, undoTo);
   const { doc } = ed;
   const docRef = useRef(doc);
   docRef.current = doc;
@@ -42,10 +42,10 @@ export function Editor({ initial, onBack, onPreview }: Props) {
 
   // 同期側に「いま開いているノート」と「保存前の変更があるか」を知らせる
   useEffect(() => {
-    const me = { id: doc.id, dirty: ed.isDirty };
+    const me = { id: doc.id, dirty: ed.isDirty, apply: (fn: (d: Doc) => Doc) => ed.apply(fn), flush: ed.flush };
     openEditor.current = me;
     return () => { if (openEditor.current === me) openEditor.current = null; };
-  }, [doc.id, ed.isDirty]);
+  }, [doc.id, ed.isDirty, ed.apply, ed.flush]);
 
   const tags = useMemo(() => computeTags(doc.blocks), [doc.blocks]);
   const nums = useMemo(() => computeSectionNumbers(doc.blocks), [doc.blocks]);
