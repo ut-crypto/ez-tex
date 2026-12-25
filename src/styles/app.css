@@ -94,6 +94,7 @@ button:disabled { opacity: .38; cursor: default; }
 .d-box-body > .blk { margin: 0 -6px; padding: 1px 6px; }
 /* 2段組みで全幅にしたブロックのしるし */
 .blk.spanning { background: linear-gradient(90deg, rgba(28, 31, 35, .045), rgba(28, 31, 35, 0) 60%); }
+.cover-badge { position: absolute; left: 14px; bottom: 10px; z-index: 4; padding: 2px 9px; border-radius: 8px; background: rgba(0, 0, 0, .62); color: #fff; font: 700 11px/1.5 var(--ui-font); pointer-events: none; }
 .span-badge { position: absolute; top: -9px; left: 4px; z-index: 4; padding: 1px 7px; border-radius: 7px; background: var(--ink); color: #fff; font: 700 10px/1.5 var(--ui-font); pointer-events: none; }
 .page-edit .d-figcap.rt { display: block; }
 .page-edit .d-fig { text-align: inherit; }

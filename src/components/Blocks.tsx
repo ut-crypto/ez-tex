@@ -362,13 +362,14 @@ function BoxView({ b, selected, tags }: { b: BoxBlock; selected: string | null; 
 function ImageView({ b, selected }: { b: ImageBlock; selected: boolean }) {
   const ctx = useContext(Ctx);
   const src = safeImageSrc(b.src);
-  const w = Math.max(10, Math.min(100, b.width));
+  const w = b.cover ? 100 : Math.max(10, Math.min(100, b.width));
   return (
     <figure class={`d-fig d-fig-${b.align}`}>
       {src
         ? <img class="d-img" src={src} alt="" style={{ width: `${w}%`, aspectRatio: `${b.w} / ${b.h}` }} />
         : <div class="d-img-empty" style={{ width: `${w}%`, aspectRatio: `${b.w} / ${b.h}` }}>（画像）</div>}
-      {(selected || !richIsEmpty(b.caption)) && (
+      {b.cover && <span class="cover-badge">表紙（1ページ全面）</span>}
+      {!b.cover && (selected || !richIsEmpty(b.caption)) && (
         <RichText
           k={`${b.id}:cap`}
           class="d-figcap"

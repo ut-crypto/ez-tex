@@ -1,7 +1,7 @@
 // 文書をページに割り付ける。ブラウザ任せの段組み印刷は iPhone の Safari で崩れやすいので、
 // ブロックごとに高さを測り、ページ・段を自分で決めてから固定サイズのページとして印刷する。
 import type { Doc, DocSettings } from './model';
-import { blockHTML, headingHTML, listItemHTML, lookAttr, makeCtx } from './render';
+import { blockHTML, headingHTML, listItemHTML, lookAttr, makeCtx, safeImageSrc } from './render';
 import { escapeHtml } from './math';
 
 export const PAPERS = {
@@ -13,11 +13,11 @@ const MM = 96 / 25.4; // 1mm あたりの CSS px
 const HEADER_MM = 9;
 const EPS = 0.5;
 
-interface Item { html: string; span: boolean; keep: boolean; kind: 'block' | 'pagebreak' | 'colbreak'; h: number }
+interface Item { html: string; span: boolean; keep: boolean; kind: 'block' | 'pagebreak' | 'colbreak' | 'cover'; h: number }
 interface SpanRegion { type: 'span'; items: Item[] }
 interface ColRegion { type: 'cols'; cols: Item[][]; used: number[]; c: number; cap: number; height: number }
 type Region = SpanRegion | ColRegion;
-interface Page { regions: Region[] }
+interface Page { regions: Region[]; cover?: string }
 
 export function docClasses(s: DocSettings): string {
   return `doc doc-${s.font} doc-size-${s.size} paper-${s.paper} cols-${s.columns}`;
@@ -29,6 +29,8 @@ function buildItems(doc: Doc): Item[] {
   const items: Item[] = [];
   for (const b of doc.blocks) {
     if (b.type === 'pagebreak' || b.type === 'colbreak') { items.push({ html: '', span: false, keep: false, kind: b.type, h: 0 }); continue; }
+    // 表紙の画像は、余白なしで1ページ全面に置く
+    if (b.type === 'image' && b.cover && safeImageSrc(b.src)) { items.push({ html: `<img class="pg-cover" src="${safeImageSrc(b.src)}" alt="">`, span: false, keep: false, kind: 'cover', h: 0 }); continue; }
     // 2段組みで「全幅」にしたブロックは、段をまたいでページの幅いっぱいに置く（タイトルは常に全幅）
     const span = twoCol && (!!b.span || (b.type === 'heading' && b.level === 'title'));
     if (b.type === 'list') {
@@ -102,7 +104,7 @@ export async function paginate(doc: Doc, host: HTMLElement): Promise<{ html: str
   // 実行ごとに別の入れ物で測る（プレビューの描き直しが重なっても互いに壊さない）
   const box = document.createElement('div');
   box.className = `${docClasses(s)} measure`;
-  box.innerHTML = items.map((it) => `<div class="pi" style="width:${it.span ? contentW : colW}mm">${it.html}</div>`).join('');
+  box.innerHTML = items.map((it) => `<div class="pi" style="width:${it.span ? contentW : colW}mm">${it.kind === 'cover' ? '' : it.html}</div>`).join('');
   host.appendChild(box);
   void box.offsetHeight;
   await Promise.all([waitFonts(), waitImages(box)]);
@@ -163,6 +165,12 @@ export async function paginate(doc: Doc, host: HTMLElement): Promise<{ html: str
 
   newPage();
   items.forEach((it, i) => {
+    if (it.kind === 'cover') {
+      if (page.regions.length > 0) finishPage();
+      page.cover = it.html;
+      newPage();
+      return;
+    }
     if (it.kind === 'pagebreak') {
       if (page.regions.length > 0) finishPage();
       return;
@@ -200,11 +208,14 @@ export async function paginate(doc: Doc, host: HTMLElement): Promise<{ html: str
     r.height = Math.max(...r.used);
   }
   // 最後の空ページを消す
-  while (pages.length > 1 && pages[pages.length - 1].regions.every((g) => g.type === 'cols' ? g.cols.every((c) => c.length === 0) : g.items.length === 0)) pages.pop();
+  while (pages.length > 1 && !pages[pages.length - 1].cover && pages[pages.length - 1].regions.every((g) => g.type === 'cols' ? g.cols.every((c) => c.length === 0) : g.items.length === 0)) pages.pop();
 
   // ---- HTML にする ----
-  const html = pages.map((pg, n) => {
-    const num = s.pageStart + n;
+  let num = s.pageStart - 1;
+  const html = pages.map((pg) => {
+    const open = `<section class="page ${docClasses(s)}" style="--pw:${paper.w}mm;--ph:${paper.h}mm;--pm:${paper.m}mm;padding:${paper.m}mm">`;
+    if (pg.cover) return `${open}${pg.cover}</section>`;
+    num++;
     const side = numberSide(s, num);
     const badge = `<span class="pg-num">${num}</span>`;
     const head = hasHeader
@@ -216,7 +227,7 @@ export async function paginate(doc: Doc, host: HTMLElement): Promise<{ html: str
       return `<div class="pg-cols n${ncol}" style="height:${Math.ceil(g.height)}px">${cols}</div>`;
     }).join('');
     const foot = (s.pageNumber === 'bottom' ? `<div class="pg-foot">${num}</div>` : '') + (s.footerRule ? '<div class="pg-footrule"></div>' : '');
-    return `<section class="page ${docClasses(s)}" style="--pw:${paper.w}mm;--ph:${paper.h}mm;--pm:${paper.m}mm;padding:${paper.m}mm">${head}<div class="pg-body">${body}</div>${foot}</section>`;
+    return `${open}${head}<div class="pg-body">${body}</div>${foot}</section>`;
   }).join('');
   return { html, pages: pages.length };
 }

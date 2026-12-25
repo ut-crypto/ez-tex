@@ -337,7 +337,7 @@ interface MenuProps {
 
 function BlockMenu({ b, inBox, twoCol, onClose, apply, onEditMath, onDeleted, onDuplicated }: MenuProps) {
   const up = (fn: (x: Block) => Block, key?: string) => apply((d) => updateBlock(d, b.id, fn), key);
-  const spannable = !inBox && b.type !== 'pagebreak' && b.type !== 'colbreak';
+  const spannable = !inBox && b.type !== 'pagebreak' && b.type !== 'colbreak' && !(b.type === 'image' && b.cover);
   const alwaysSpan = b.type === 'heading' && b.level === 'title';
   const replaceImage = () => {
     void chooseImageFile().then(async (file) => {
@@ -462,21 +462,28 @@ function BlockMenu({ b, inBox, twoCol, onClose, apply, onEditMath, onDeleted, on
 
       {b.type === 'image' && (
         <>
-          <div class="field">
+          {!inBox && (
+            <div class="field">
+              <div class="lbl">置き方</div>
+              <Seg value={b.cover ? 'cover' : 'normal'} options={[['normal', 'ふつう'], ['cover', '表紙（1ページ全面）']]} onChange={(v) => up((x) => ({ ...(x as ImageBlock), cover: v === 'cover' }))} />
+              {b.cover && <div class="hint">余白なしで1ページいっぱいに置きます。縦横比が用紙と違うときは、はみ出す分が切れます。ページ番号は付かず、次のページから数えます。</div>}
+            </div>
+          )}
+          {!b.cover && <><div class="field">
             <div class="lbl">幅（段の幅に対して）</div>
             <Seg value={String(b.width)} options={[['25', '25%'], ['33', '33%'], ['50', '50%'], ['70', '70%'], ['100', '100%']]} onChange={(v) => up((x) => ({ ...(x as ImageBlock), width: Number(v) }))} />
           </div>
           <div class="field">
             <div class="lbl">配置</div>
             <Seg value={b.align} options={[['left', '左'], ['center', '中央'], ['right', '右']]} onChange={(v) => up((x) => ({ ...(x as ImageBlock), align: v as ImageBlock['align'] }))} />
-          </div>
+          </div></>}
           <div class="field">
             <div class="lbl">画像</div>
             <div class="opt-list">
               <button class="opt" onClick={async () => { const p = await rotatePicture(b); up((x) => ({ ...(x as ImageBlock), ...p })); }}>↻ 右に90°回す</button>
               <button class="opt" onClick={replaceImage}>差し替える</button>
             </div>
-            <div class="hint">キャプションは、画像を選んだときに下に出る欄に書けます。</div>
+            {!b.cover && <div class="hint">キャプションは、画像を選んだときに下に出る欄に書けます。</div>}
           </div>
         </>
       )}
