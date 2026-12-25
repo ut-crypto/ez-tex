@@ -1,6 +1,6 @@
 // Claude の専用アカウントで、許可された人のノートを読み、「追加の依頼」を届ける道具（使い方は CLAUDE.md）。
-//   node scripts/helper.mjs setup                      専用アカウントを作る（最初の一度だけ）
-//   node scripts/helper.mjs users                      許可してくれた人（合言葉つき）
+//   node scripts/helper.mjs setup                      専用アカウントを作る（なければ作り直し、public/helper.json も書き換える）
+//   node scripts/helper.mjs users                      許可してくれた人（このアプリの持ち主には「★持ち主」と付く）
 //   node scripts/helper.mjs notes <uid>                ノートの一覧
 //   node scripts/helper.mjs pull <uid> <ノートid> <保存先.json>
 //   node scripts/helper.mjs preview <ノート.json> <依頼.json> <画像の保存先フォルダ>
@@ -8,7 +8,7 @@
 //   node scripts/helper.mjs results <uid>              届いたかどうか（--clean で済んだものを消す）
 // ログイン情報はリポジトリの外（~/.config/ez-tex-helper/）に置く。EZTEX_EMULATOR=1 で手元のエミュレーターを使う。
 import { execFileSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
@@ -65,6 +65,7 @@ async function list(path) {
   } while (page);
   return out;
 }
+const HELPER_FILE = join(ROOT, 'public/helper.json');
 const when = (t) => new Date(t).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' });
 
 const cmds = {
@@ -77,6 +78,11 @@ const cmds = {
     writeFileSync(CRED, JSON.stringify({ email, password, uid: r.localId }));
     chmodSync(CRED, 0o600);
     console.log('作りました。uid:', r.localId);
+    if (!EMU) {
+      const h = JSON.parse(readFileSync(HELPER_FILE, 'utf8'));
+      writeFileSync(HELPER_FILE, JSON.stringify({ ...h, uid: r.localId, n: h.n + 1 }, null, 2) + '\n');
+      console.log('public/helper.json を書き換えました。main に入れて公開すると、持ち主がアプリを開いたときに許可が引き継がれます');
+    }
   },
   async users() {
     const { uid } = await login();
@@ -86,7 +92,8 @@ const cmds = {
     });
     const rows = r.filter((x) => x.document).map((x) => read(x.document));
     if (!rows.length) console.log('まだ誰も許可していません');
-    for (const g of rows) console.log(`${g._id}  合言葉:${JSON.stringify(g.code)}  ${when(g.at)}`);
+    const { owner } = JSON.parse(readFileSync(HELPER_FILE, 'utf8'));
+    for (const g of rows) console.log(`${g._id}  ${createHash('sha256').update(g._id).digest('hex') === owner ? '★持ち主' : 'ほかの人（開かない）'}  ${when(g.at)}`);
   },
   async notes(uid) {
     for (const d of (await list(`/users/${uid}/docs`)).filter((x) => !x.deleted).sort((a, b) => b.updatedAt - a.updatedAt)) console.log(`${d._id}  ${when(d.updatedAt)}  ${d.title}`);

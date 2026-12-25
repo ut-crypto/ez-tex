@@ -49,7 +49,7 @@ export function HelperCard() {
         </>
       ) : (
         <>
-          <p class="set-text">許可すると、Claude があなたのノートを読み、追加や直しを届けられるようになります。写真・図の画像は渡しません。いつでも取り消せます。</p>
+          <p class="set-text">許可すると、Claude があなたのノートを読み、追加や直しを届けられるようになります。写真・図の画像は渡しません。Claude 側のアカウントが作り直されたときは、許可を自動で引き継ぎます。いつでも取り消せます。</p>
           <form class="helper-form" onSubmit={(e) => void allow(e)}>
             <input class="input" aria-label="合言葉" placeholder="チャットで伝えられた合言葉" autoComplete="off" autocapitalize="off" value={code} onInput={(e) => setCode((e.target as HTMLInputElement).value)} required />
             <button class="btn primary" type="submit" disabled={working}>許可する</button>

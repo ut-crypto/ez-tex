@@ -12,9 +12,3 @@ export const FIREBASE_CONFIG: FirebaseOptions | null = {
   messagingSenderId: '982627940619',
   appId: '1:982627940619:web:297707adb81df158aa4a0e',
 };
-
-/**
- * Claude の専用アカウントの番号（秘密ではない）。設定の画面で許可した人のノートだけを読めて、
- * 「追加の依頼」を届けられる。ノートを直接書き換えることはできない（firestore.rules で決めている）。
- */
-export const HELPER_UID = 'Sj86ZbaDNmYK8NdYq99evkN1KSE3';
