@@ -250,7 +250,7 @@ export async function paginate(doc: Doc, host: HTMLElement): Promise<{ html: str
   // ---- HTML にする ----
   let num = s.pageStart - 1;
   const html = pages.map((pg) => {
-    const open = `<section class="page ${docClasses(s)}" style="--pw:${paper.w}mm;--ph:${paper.h}mm;--pm:${paper.m}mm;padding:${paper.m}mm">`;
+    const open = `<section lang="ja" class="page ${docClasses(s)}" style="--pw:${paper.w}mm;--ph:${paper.h}mm;--pm:${paper.m}mm;padding:${paper.m}mm">`;
     if (pg.cover) return `${open}${pg.cover}</section>`;
     num++;
     const side = numberSide(s, num);

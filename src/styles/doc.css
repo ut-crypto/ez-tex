@@ -17,7 +17,8 @@
 .doc-size-normal { font-size: 10.5pt; }
 .doc-size-large { font-size: 12pt; }
 
-.doc .katex { font-size: 1.08em; }
+/* 数式の中の日本語も、本文と同じ書体にする（指定しないと端末まかせになり、中国語の字形になることがある） */
+.doc .katex { font-size: 1.08em; font-family: KaTeX_Main, var(--doc-font); }
 .doc .m { margin: 0 .12em; }
 /* □数字：文字と同じくらいの高さの、細い四角 */
 .boxnum { display: inline-block; min-width: 1.05em; padding: 0 .14em; border: .08em solid currentColor; font: 500 .86em/1.15 var(--head-font); text-align: center; vertical-align: .08em; text-indent: 0; }
