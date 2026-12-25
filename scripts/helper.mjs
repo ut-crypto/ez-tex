@@ -133,9 +133,10 @@ const cmds = {
       await page.goto(server.resolvedUrls.local[0]);
       await page.waitForSelector('.library');
       const r = await page.evaluate(async ({ note, body }) => {
-        const [{ applyOps }, { normalizeDoc }, { shareUrl }] = await Promise.all([import('/src/inbox.ts'), import('/src/model.ts'), import('/src/components/Preview.tsx')]);
+        const [{ applyOps }, { normalizeDoc }, { saveDoc }] = await Promise.all([import('/src/inbox.ts'), import('/src/model.ts'), import('/src/storage.ts')]);
         const res = applyOps(normalizeDoc(note), body.ops ?? []);
-        location.hash = shareUrl(res.doc).split('#')[1];
+        await saveDoc(res.doc);
+        location.hash = '#/p/' + res.doc.id;
         return { added: res.added.length, missed: res.missed };
       }, { note: JSON.parse(readFileSync(noteFile, 'utf8')), body: JSON.parse(readFileSync(bodyFile, 'utf8')) });
       await page.waitForSelector('.pages .page');
