@@ -1,0 +1,12 @@
+{
+  // 普通のチャットから使うための窓口（Cloudflare Workers）。秘密の値は wrangler secret で入れる（ここには書かない）
+  "name": "ez-tex-connector",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    "FIREBASE_API_KEY": "AIzaSyAf-tp8u-SQdX6tm6uGM_XLkfGu7dyggnc",
+    "FIREBASE_PROJECT": "ez-tex"
+  }
+}

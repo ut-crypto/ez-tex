@@ -78,3 +78,7 @@ node scripts/make-icons.mjs   # アイコン画像の作り直し（Playwright �
 | `src/image.ts` | 写真・図の取り込み（縮小・回転） |
 | `src/sync/` | 端末どうしの同期（`engine.ts` が Firebase とのやり取り。設定があるときだけ読み込む） |
 | `src/components/SyncPanel.tsx` | 同期のカードとログインの画面 |
+
+## 普通のチャットから追加する窓口
+
+`connector/` は、claude.ai のカスタムコネクタとしてつなぐ小さなサーバー（MCP・Cloudflare Workers）です。公開のしかたは `CLAUDE.md` にあります。

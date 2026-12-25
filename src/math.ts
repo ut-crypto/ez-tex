@@ -1,7 +1,7 @@
 import katex from 'katex';
 
 // MathLive が出力しうるが KaTeX にない命令を、KaTeX で表示できる形に読み替える
-const MACROS: Record<string, string> = {
+export const MACROS: Record<string, string> = {
   '\\mleft': '\\left',
   '\\mright': '\\right',
   '\\differentialD': '\\mathrm{d}',
