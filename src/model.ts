@@ -55,6 +55,8 @@ export interface DocSettings {
   columns: 1 | 2;
   font: FontFamily;
   size: FontSize;
+  /** 文中の分数の大きさ（印刷のとき。独立した数式の分数は変えない） */
+  frac: FracSize;
   /** 用紙上部に入れる見出し（左右）。空なら出さない */
   headerLeft: string;
   headerRight: string;
@@ -66,6 +68,8 @@ export interface DocSettings {
   footerRule: boolean;
 }
 
+/** 標準／1.2倍／1.44倍 */
+export type FracSize = 'normal' | 'large' | 'xlarge';
 export type PageNumberPos = 'none' | 'bottom' | 'top-left' | 'top-outer';
 
 export interface Doc {
@@ -89,6 +93,7 @@ export const DEFAULT_SETTINGS: DocSettings = {
   pageNumber: 'bottom',
   pageStart: 1,
   footerRule: false,
+  frac: 'normal',
 };
 
 export function uid(): string {

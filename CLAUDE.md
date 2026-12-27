@@ -37,6 +37,7 @@
 ```
 
 - ほかに `{ "op": "move", "ids": […], "after"/"before"/"into": … }`（並べ替え）と `{ "op": "settings", "set": { "paper": "B5" }, "title": … }`（用紙の設定・ノート名）。
+  設定の `frac`（文中の分数の大きさ。`normal`・`large`・`xlarge`）を変えるときは、`level:2` の代わりに `level:3` を付ける。
   新しく増やした操作を使うときは `{ "op": "patch", "id": "level:2", "set": {} }` も入れる（古いままのアプリだと `missed` になって分かる）。
 - 場所は `after`（`null` で先頭）・`before`・`into`（枠の中の末尾）。`patch` には必ず `was` を付ける。`remove` は頼まれたときだけ。
 - 新しいノートは `{ "summary": …, "newDoc": { "title", "settings", "blocks" } }` を新しい id に送る。

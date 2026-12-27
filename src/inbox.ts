@@ -52,10 +52,10 @@ export function cleanBlocks(raw: Partial<Block>[]): Block[] {
 }
 
 /** 依頼の形の版。新しい操作を増やしたら上げる（古いアプリが黙って読み飛ばさないように、依頼の側で確かめる） */
-const LEVEL = 2;
+const LEVEL = 3;
 
 const CHOICES: { [K in keyof DocSettings]?: readonly DocSettings[K][] } = {
-  paper: ['A4', 'B5'], columns: [1, 2], font: ['mincho', 'gothic'], size: ['small', 'normal', 'large'], pageNumber: ['none', 'bottom', 'top-left', 'top-outer'],
+  paper: ['A4', 'B5'], columns: [1, 2], font: ['mincho', 'gothic'], size: ['small', 'normal', 'large'], frac: ['normal', 'large', 'xlarge'], pageNumber: ['none', 'bottom', 'top-left', 'top-outer'],
 };
 function cleanSettings(raw: Record<string, unknown>): Partial<DocSettings> {
   const r: Record<string, unknown> = {};
