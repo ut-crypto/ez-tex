@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { compressToEncodedURIComponent } from 'lz-string';
 import type { Doc, DocSettings } from '../model';
 import { paginate, PAPERS } from '../paginate';
@@ -42,6 +42,8 @@ export function PagesView({ doc, delay = 0, onPages }: { doc: Doc; delay?: numbe
   const wrap = useRef<HTMLDivElement>(null);
   const [out, setOut] = useState<{ html: string; pages: number } | null>(null);
   const [zoom, setZoom] = useState(0.5);
+  const pagesEl = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(0); // 縮小する前の、全ページの高さ
   const paper = PAPERS[doc.settings.paper];
   const cb = useRef(onPages);
   cb.current = onPages;
@@ -64,11 +66,16 @@ export function PagesView({ doc, delay = 0, onPages }: { doc: Doc; delay?: numbe
     return () => ro.disconnect();
   }, [paper.w]);
 
+  useLayoutEffect(() => { setHeight(pagesEl.current?.offsetHeight ?? 0); }, [out]);
+
   return (
     <>
       <div class="pages-wrap" ref={wrap}>
         {out ? (
-          <div class="pages" style={{ zoom: String(zoom) }} dangerouslySetInnerHTML={{ __html: out.html }} />
+          // CSS の zoom で縮めると、Safari では枠の細い線がところどころ太さ0になって消える。等倍で組んだものを transform で縮める
+          <div class="pages-fit" style={{ height: `${height * zoom}px` }}>
+            <div class="pages" ref={pagesEl} style={{ width: `${100 / zoom}%`, transform: `scale(${zoom})` }} dangerouslySetInnerHTML={{ __html: out.html }} />
+          </div>
         ) : (
           <div class="loading">ページを組んでいます…</div>
         )}
