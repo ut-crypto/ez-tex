@@ -143,6 +143,17 @@ function withLabel(s: string, i: number): number {
   return label ? label.index + label[0].indexOf(label[1]) : from;
 }
 
+/** n 文字目の手前までが、段落の1行目に収まっているか */
+function onFirstLine(p: HTMLElement, n: number): boolean {
+  const a = atomsOf(p)[n];
+  if (!a) return false;
+  const range = document.createRange();
+  range.setStart(p, 0);
+  if (a.node instanceof Text) range.setEnd(a.node, a.at); else range.setEndBefore(a.node);
+  const rects = Array.from(range.getClientRects()).filter((r) => r.width > 0);
+  return rects.every((r, i) => i === 0 || r.right > rects[0].left + 1 && r.top < rects[0].bottom);
+}
+
 /** 「A → B」をできるだけ同じ行に置く */
 function keepArrows(p: HTMLElement, s: string, taken: boolean[]) {
   const starts = wordStarts(s);
@@ -159,7 +170,7 @@ function keepArrows(p: HTMLElement, s: string, taken: boolean[]) {
   const skip = (i: number, step: 1 | -1) => { let k = i; while (/\s/.test(s[k] ?? '')) k += step; return k; };
   let done = 0;
   for (let i = 0; i < s.length; i++) {
-    if (s[i] !== ARROW || i < done) continue;
+    if (s[i] !== ARROW || i < done || /[とのはがをも]/.test(s[i + 1] ?? '')) continue; // 「⇒と⇐の両方が」のような、記号としての矢印は対象外
     let from = i;
     while (from > done && !STOP.test(s[from - 1]) && s[from - 1] !== '\n') from--;
     from = Math.min(i, skip(from, 1));
@@ -169,6 +180,9 @@ function keepArrows(p: HTMLElement, s: string, taken: boolean[]) {
     if (STOP.test(s[to] ?? '')) to++;
     done = to;
     if (tie(from, to)) continue;
+    // 「→」の前までで1行、「→」から段落の終わりまでで1行に入るなら、下の行は「→ B」だけにする
+    const inParens = s.slice(0, i).replace(/[(（][^()（）]*[)）]/g, '').search(/[(（]/) >= 0;
+    if (!inParens && onFirstLine(p, i) && tie(i, s.length)) return;
     let left = from;
     for (let k = i; k < to; k++) {
       if (s[k] !== ARROW) continue;
