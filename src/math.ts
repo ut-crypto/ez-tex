@@ -80,6 +80,29 @@ export function keepParens(tex: string): string {
   return out;
 }
 
+/** 「x=1, y=2」のように、「,」でつながった式の「,」のあとで改行できるようにする（x,y,z のような並びや、括弧の中は対象外） */
+export function breakAtCommas(tex: string): string {
+  const REL = /[=<>]|\\(?:leqq?|geqq?|neq?|equiv|sim|approx|in|to|perp|parallel|Rightarrow|Leftrightarrow)(?![a-zA-Z])/;
+  const cuts: number[] = [];
+  let depth = 0;
+  let i = 0;
+  while (i < tex.length) {
+    let end = i + 1;
+    if (tex[i] === '\\') {
+      end = argEnd(tex, i);
+      const cmd = tex.slice(i, end);
+      if (/^\\(?:left|right)$/.test(cmd)) { depth += cmd === '\\left' ? 1 : -1; end = tex[end] === '\\' ? argEnd(tex, end) : end + 1; } // 区切り記号ごと読み飛ばす
+      else if (/^\\(?:lbrace|\{|lbrack|langle)$/.test(cmd)) depth++;
+      else if (/^\\(?:rbrace|\}|rbrack|rangle)$/.test(cmd)) depth--;
+    } else if ('({['.includes(tex[i])) depth++;
+    else if (')}]'.includes(tex[i])) depth--;
+    else if (tex[i] === ',' && depth === 0) cuts.push(i);
+    i = end;
+  }
+  const parts = [...cuts, tex.length].map((c, k) => tex.slice(k ? cuts[k - 1] + 1 : 0, c));
+  return parts.reduce((out, part, k) => out + (REL.test(parts[k - 1]) && REL.test(part) ? ',\\allowbreak ' : ',') + part);
+}
+
 /** いちばん外側の分数だけを大きくする。指数・添え字の中と、分数の中の分数はそのまま */
 export function enlargeFractions(tex: string, size: FracSize): string {
   const f = FRAC[size];
@@ -116,7 +139,7 @@ export function renderMath(tex: string, display = false): string {
   let html: string;
   try {
     const broken = addBreaks(clean);
-    html = katex.renderToString(enlargeFractions(enlargeCombinations(forPrint ? keepParens(broken) : broken, size), size), opts);
+    html = katex.renderToString(enlargeFractions(enlargeCombinations(forPrint ? breakAtCommas(keepParens(broken)) : broken, size), size), opts);
   } catch {
     // 改行の位置を足したせいで描けないとき（\text の中など）は、足さずに描く
     try {
