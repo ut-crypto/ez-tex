@@ -528,6 +528,7 @@ function SettingsSheet({ doc, onChange, onClose }: { doc: Doc; onChange: (s: Par
       <div class="field"><div class="lbl">段組み（印刷・PDF）</div><Seg value={String(s.columns)} options={[['1', '1段'], ['2', '2段']]} onChange={(v) => onChange({ columns: v === '2' ? 2 : 1 })} /></div>
       <div class="field"><div class="lbl">書体</div><Seg value={s.font} options={[['mincho', '明朝（参考書風）'], ['gothic', 'ゴシック']]} onChange={(v) => onChange({ font: v as DocSettings['font'] })} /></div>
       <div class="field"><div class="lbl">文字の大きさ（印刷）</div><Seg value={s.size} options={[['small', '小'], ['normal', '中'], ['large', '大']]} onChange={(v) => onChange({ size: v as DocSettings['size'] })} /></div>
+      <div class="field"><div class="lbl">文中の分数の大きさ（印刷）</div><Seg value={s.frac} options={[['normal', '標準'], ['large', '大'], ['xlarge', '特大']]} onChange={(v) => onChange({ frac: v as DocSettings['frac'] })} /></div>
       <div class="field">
         <div class="lbl">ページ上部の共通の文字（任意）</div>
         <div class="two">

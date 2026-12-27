@@ -1,4 +1,5 @@
 import katex from 'katex';
+import type { FracSize } from './model';
 
 // MathLive が出力しうるが KaTeX にない命令を、KaTeX で表示できる形に読み替える
 export const MACROS: Record<string, string> = {
@@ -13,18 +14,69 @@ export const MACROS: Record<string, string> = {
 
 const cache = new Map<string, string>();
 
+/** 文中の分数の大きさ。down は、拡大で上がった分数の横線を「＝」「−」の高さに戻す量（軸の高さ 0.25em ×（倍率−1）） */
+const FRAC = { normal: null, large: { cmd: '\\large', down: 0.05 }, xlarge: { cmd: '\\Large', down: 0.11 } } as const;
+let frac: FracSize = 'normal';
+
+/** この中で描く文中の数式は、分数を指定の大きさにする（印刷用のページを作るときに使う） */
+export function withFractions<T>(size: FracSize, fn: () => T): T {
+  const before = frac;
+  frac = size in FRAC ? size : 'normal';
+  try { return fn(); } finally { frac = before; }
+}
+
+/** 命令1つ、または { } のまとまり1つの終わりの位置 */
+function argEnd(t: string, start: number): number {
+  let i = start;
+  while (t[i] === ' ') i++;
+  if (t[i] === '\\') {
+    const name = /^\\[a-zA-Z]+/.exec(t.slice(i));
+    return Math.min(t.length, i + (name ? name[0].length : 2));
+  }
+  if (t[i] !== '{') return Math.min(t.length, i + 1);
+  let depth = 0;
+  for (; i < t.length; i++) {
+    if (t[i] === '\\') i++;
+    else if (t[i] === '{') depth++;
+    else if (t[i] === '}') { depth--; if (depth === 0) return i + 1; }
+  }
+  return t.length;
+}
+
+/** いちばん外側の分数だけを大きくする。指数・添え字の中と、分数の中の分数はそのまま */
+export function enlargeFractions(tex: string, size: FracSize): string {
+  const f = FRAC[size];
+  if (!f || !tex.includes('\\frac')) return tex;
+  let out = '';
+  let i = 0;
+  while (i < tex.length) {
+    let end = i + 1;
+    if (/^\\frac(?![a-zA-Z])/.test(tex.slice(i, i + 6))) {
+      end = argEnd(tex, argEnd(tex, i + 5));
+      out += '{\\raisebox{-' + f.down + 'em}{$' + f.cmd + tex.slice(i, end) + '$}}'; // 外側の { } がないと「＝」などとの空きが消える
+    } else {
+      if (tex[i] === '^' || tex[i] === '_') end = argEnd(tex, i + 1);
+      else if (tex[i] === '\\') end = argEnd(tex, i);
+      out += tex.slice(i, end);
+    }
+    i = end;
+  }
+  return out;
+}
+
 export function renderMath(tex: string, display = false): string {
   // □数字（\boxed{数字}）は、数式の四角（余白が広い）ではなく、文字の大きさの小さな四角で描く
   const boxed = !display && /^\s*\\boxed\{(\d{1,3})\}\s*$/.exec(tex);
   if (boxed) return `<span class="boxnum">${boxed[1]}</span>`;
-  const key = (display ? 'D' : 'I') + tex;
+  const size = display || tex.startsWith('\\displaystyle') ? 'normal' : frac;
+  const key = (display ? 'D' : 'I') + size + tex;
   const hit = cache.get(key);
   if (hit !== undefined) return hit;
   const opts = { displayMode: display, throwOnError: true, strict: 'ignore' as const, output: 'html' as const, macros: { ...MACROS }, trust: false };
   const clean = cleanTex(tex);
   let html: string;
   try {
-    html = katex.renderToString(addBreaks(clean), opts);
+    html = katex.renderToString(enlargeFractions(addBreaks(clean), size), opts);
   } catch {
     // 改行の位置を足したせいで描けないとき（\text の中など）は、足さずに描く
     try {

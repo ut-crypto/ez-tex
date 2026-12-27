@@ -2,7 +2,7 @@
 // ブロックごとに高さを測り、ページ・段を自分で決めてから固定サイズのページとして印刷する。
 import type { Doc, DocSettings } from './model';
 import { blockHTML, headingHTML, listItemHTML, lookAttr, makeCtx, safeImageSrc } from './render';
-import { escapeHtml } from './math';
+import { escapeHtml, withFractions } from './math';
 
 export const PAPERS = {
   A4: { w: 210, h: 297, m: 15, gap: 8 },
@@ -134,7 +134,7 @@ export async function paginate(doc: Doc, host: HTMLElement): Promise<{ html: str
   const hasHeader = !!(s.headerLeft.trim() || s.headerRight.trim() || s.pageNumber === 'top-left' || s.pageNumber === 'top-outer');
   const cap = (paper.h - paper.m * 2 - (hasHeader ? HEADER_MM : 0)) * MM - 2;
 
-  const items = buildItems(doc);
+  const items = withFractions(s.frac, () => buildItems(doc));
 
   // ---- 高さを測る ----
   // 実行ごとに別の入れ物で測る（プレビューの描き直しが重なっても互いに壊さない）

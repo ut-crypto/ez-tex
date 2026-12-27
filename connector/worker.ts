@@ -160,6 +160,7 @@ const SETTINGS: Record<string, { key: string; schema: Raw }> = {
   columns: { key: 'columns', schema: { type: 'integer', enum: [1, 2], description: '段組み' } },
   font: { key: 'font', schema: { type: 'string', enum: ['mincho', 'gothic'] } },
   size: { key: 'size', schema: { type: 'string', enum: ['small', 'normal', 'large'], description: '全体の文字の大きさ' } },
+  fraction_size: { key: 'frac', schema: { type: 'string', enum: ['normal', 'large', 'xlarge'], description: '文中の分数の大きさ（標準 / 1.2倍 / 1.44倍）。印刷のときだけ変わる' } },
   header_left: { key: 'headerLeft', schema: { type: 'string', description: '用紙の上の左に出す言葉（空で消す）' } },
   header_right: { key: 'headerRight', schema: { type: 'string', description: '用紙の上の右に出す言葉（空で消す）' } },
   page_number: { key: 'pageNumber', schema: { type: 'string', enum: ['none', 'bottom', 'top-left', 'top-outer'], description: 'ページ番号の場所。top-outer は見開きの外側' } },
@@ -364,7 +365,7 @@ const TOOLS: { def: Raw; run: (env: Env, a: Raw) => Promise<string> }[] = [
       const title = typeof a.title === 'string' ? a.title.trim() : '';
       if (!title && !Object.keys(set).length) throw new InputError('変えるところが書かれていません');
       const head = title ? d.blocks.find((b) => b.type === 'heading' && b.level === 'title' && toText(b.html) === d.title) : null;
-      const ops: object[] = [NEW_APP, { op: 'settings', set, ...(title ? { title } : {}) }];
+      const ops: object[] = ['frac' in set ? { ...NEW_APP, id: 'level:3' } : NEW_APP, { op: 'settings', set, ...(title ? { title } : {}) }];
       if (head?.type === 'heading') ops.push({ op: 'patch', id: head.id, set: { html: toHtml(title) }, was: { html: head.html } });
       return sent(title || d.title, await send(env, d.id, { summary: '設定の変更', ops }));
     },
