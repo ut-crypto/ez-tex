@@ -142,7 +142,8 @@ export function Preview({ doc, onBack, onSettings, onSaveShared }: Props) {
           <div class="tools-row">
             <Seg value={s.paper} options={[['A4', 'A4'], ['B5', 'B5']]} onChange={(v) => onSettings({ paper: v as DocSettings['paper'] })} />
             <Seg value={String(s.columns)} options={[['1', '1段'], ['2', '2段']]} onChange={(v) => onSettings({ columns: v === '2' ? 2 : 1 })} />
-            <Seg value={s.size} options={[['small', '小'], ['normal', '中'], ['large', '大']]} onChange={(v) => onSettings({ size: v as DocSettings['size'] })} />
+            <div class="seg-row"><span>文字</span><Seg value={s.size} options={[['small', '小'], ['normal', '中'], ['large', '大']]} onChange={(v) => onSettings({ size: v as DocSettings['size'] })} /></div>
+            <div class="seg-row"><span>分数</span><Seg value={s.frac} options={[['normal', '標準'], ['large', '大'], ['xlarge', '特大']]} onChange={(v) => onSettings({ frac: v as DocSettings['frac'] })} /></div>
           </div>
         )}
         <div class="hint">
